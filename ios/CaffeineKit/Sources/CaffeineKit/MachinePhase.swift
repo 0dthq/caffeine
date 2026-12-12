@@ -17,9 +17,12 @@ public enum MachinePhase: Equatable, Sendable {
         switch raw.lowercased() {
         case "retracting", "retract", "purge": return "Purging"
         case "idle": return "Idle"
-        case "brewing": return "Brewing"
+        case "brewing", "extracting": return "Brewing"
+        case "heating", "preheating", "preheat": return "Heating"
         case "end", "ended", "finished", "done": return "Done"
-        default: return raw
+        default:
+            // A one-word lowercase firmware state reads as a word ("click" becomes "Click"); names with capitals stay as sent.
+            return raw == raw.lowercased() ? raw.prefix(1).uppercased() + raw.dropFirst() : raw
         }
     }
 }

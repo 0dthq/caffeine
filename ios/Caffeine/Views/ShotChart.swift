@@ -2,7 +2,7 @@ import SwiftUI
 import Charts
 import CaffeineKit
 
-/// One line on the shot graph. Pressure and flow are scaled to share the weight axis, as before; the readout shows the real values.
+/// One line on the shot graph. The graph has two axes (bar and ml/s left, grams right); the readout shows the real values.
 enum ShotSeries: String, CaseIterable, Identifiable {
     case weight = "Weight", yield = "Yield", flow = "Flow", pressure = "Pressure", temperature = "Temp"
     var id: String { rawValue }
@@ -13,13 +13,6 @@ enum ShotSeries: String, CaseIterable, Identifiable {
         case .flow: return Theme.color(ThemeTokens.away)
         case .pressure: return Theme.estimate
         case .temperature: return Theme.critical
-        }
-    }
-    var scale: Double {
-        switch self {
-        case .yield, .flow: return 10
-        case .pressure: return 5
-        default: return 1
         }
     }
     var unit: String {
@@ -82,6 +75,23 @@ struct ShotChart: View {
         let series: ShotSeries
     }
 
+    /// The graph has two axes like the web chart: bar and ml/s on the left (0 to 12), grams on the right. Everything is drawn on the left
+    /// range, with weight stretched to it and temperature in its own band, so pressure is not squashed by the weight's size.
+    static let top = 12.0
+    private var weightMax: Double {
+        let m = max(samples.map(\.w).max() ?? 0, 1)
+        return (m / Self.top).rounded(.up) * Self.top
+    }
+    private var tempRange: ClosedRange<Double> { 70...110 }
+
+    private func plot(_ series: ShotSeries, _ raw: Double) -> Double {
+        switch series {
+        case .pressure, .flow, .yield: return raw
+        case .weight: return raw / weightMax * Self.top
+        case .temperature: return (raw - tempRange.lowerBound) / (tempRange.upperBound - tempRange.lowerBound) * Self.top
+        }
+    }
+
     private var thin: [ShotSample] { downsample(samples, limit: 300) }
 
     private var points: [Point] {
@@ -89,11 +99,11 @@ struct ShotChart: View {
         var out: [Point] = []
         let yield = YieldRate.series(thin)
         for (i, s) in thin.enumerated() {
-            out.append(Point(id: i * 5, t: s.t, value: yield[i] * ShotSeries.yield.scale, series: .yield))
-            out.append(Point(id: i * 5 + 1, t: s.t, value: s.w, series: .weight))
-            if let f = s.f { out.append(Point(id: i * 5 + 2, t: s.t, value: f * ShotSeries.flow.scale, series: .flow)) }
-            if let p = s.p { out.append(Point(id: i * 5 + 3, t: s.t, value: p * ShotSeries.pressure.scale, series: .pressure)) }
-            if let c = s.temp { out.append(Point(id: i * 5 + 4, t: s.t, value: c, series: .temperature)) }
+            out.append(Point(id: i * 5, t: s.t, value: plot(.yield, yield[i]), series: .yield))
+            out.append(Point(id: i * 5 + 1, t: s.t, value: plot(.weight, s.w), series: .weight))
+            if let f = s.f { out.append(Point(id: i * 5 + 2, t: s.t, value: plot(.flow, f), series: .flow)) }
+            if let p = s.p { out.append(Point(id: i * 5 + 3, t: s.t, value: plot(.pressure, p), series: .pressure)) }
+            if let c = s.temp { out.append(Point(id: i * 5 + 4, t: s.t, value: plot(.temperature, c), series: .temperature)) }
         }
         return out.filter { !hidden.contains($0.series) }
     }
@@ -127,12 +137,17 @@ struct ShotChart: View {
         }
     }
 
+    /// A slot of fixed height, so touching the graph never moves it (the selection clears when the finger lifts).
     @ViewBuilder private var readout: some View {
-        if let s = selectedSample {
-            ShotReadout(sample: s)
-        } else {
-            Text("Touch and drag the graph to read a moment").themeText(.subline).frame(maxWidth: .infinity, alignment: .center)
+        Group {
+            if let s = selectedSample {
+                ShotReadout(sample: s)
+            } else {
+                Text(zoomable && window > 0 ? "Touch and hold, then drag, to read a moment" : "Touch and drag the graph to read a moment")
+                    .themeText(.subline).frame(maxWidth: .infinity, alignment: .center)
+            }
         }
+        .frame(height: 14 * Theme.unit)
     }
 
     private var legend: some View {
@@ -151,7 +166,8 @@ struct ShotChart: View {
                     .overlay(Capsule().strokeBorder(Theme.border, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(series.rawValue), \(off ? "hidden" : "shown")")
+                .accessibilityLabel(series.rawValue)
+                .accessibilityAddTraits(off ? [] : .isSelected)
             }
         }
     }
@@ -168,19 +184,28 @@ struct ShotChart: View {
                 RuleMark(x: .value("Selected", s.t))
                     .foregroundStyle(Theme.textPrimary.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1))
-                if !hidden.contains(.weight) { PointMark(x: .value("Seconds", s.t), y: .value("Value", s.w)).foregroundStyle(ShotSeries.weight.color) }
+                if !hidden.contains(.weight) { PointMark(x: .value("Seconds", s.t), y: .value("Value", plot(.weight, s.w))).foregroundStyle(ShotSeries.weight.color) }
                 if !hidden.contains(.pressure), let p = s.p {
-                    PointMark(x: .value("Seconds", s.t), y: .value("Value", p * ShotSeries.pressure.scale)).foregroundStyle(ShotSeries.pressure.color)
+                    PointMark(x: .value("Seconds", s.t), y: .value("Value", plot(.pressure, p))).foregroundStyle(ShotSeries.pressure.color)
                 }
                 if !hidden.contains(.flow), let f = s.f {
-                    PointMark(x: .value("Seconds", s.t), y: .value("Value", f * ShotSeries.flow.scale)).foregroundStyle(ShotSeries.flow.color)
+                    PointMark(x: .value("Seconds", s.t), y: .value("Value", plot(.flow, f))).foregroundStyle(ShotSeries.flow.color)
                 }
             }
         }
         .chartXSelection(value: $selected)
-        .chartXAxisLabel("seconds")
+        .chartXAxisLabel("seconds · left: bar, ml/s · right: g")
         .chartLegend(.hidden)
-        .chartYAxis { AxisMarks(position: .trailing) { _ in AxisGridLine().foregroundStyle(Theme.border); AxisValueLabel().foregroundStyle(Theme.textTertiary) } }
+        .chartYScale(domain: 0...Self.top)
+        .chartYAxis {
+            AxisMarks(position: .leading, values: [0, 3, 6, 9, 12]) { v in
+                AxisGridLine().foregroundStyle(Theme.border)
+                AxisValueLabel { if let d = v.as(Double.self) { Text(String(format: "%.0f", d)).foregroundStyle(ShotSeries.pressure.color) } }
+            }
+            AxisMarks(position: .trailing, values: [0, 3, 6, 9, 12]) { v in
+                AxisValueLabel { if let d = v.as(Double.self) { Text(String(format: "%.0f", d / Self.top * weightMax)).foregroundStyle(ShotSeries.weight.color) } }
+            }
+        }
         .chartXAxis { AxisMarks { _ in AxisGridLine().foregroundStyle(Theme.border); AxisValueLabel().foregroundStyle(Theme.textTertiary) } }
         .frame(height: height)
         .accessibilityLabel("Shot graph")
@@ -207,24 +232,26 @@ struct MetricsRow: View {
     }
 }
 
-/// The shot's curve for lists: weight with pressure behind it, big enough to read the shape.
+/// The shot's curve for lists: weight with pressure behind it, each on its own scale so both show their shape.
 struct Sparkline: View {
     let samples: [ShotSample]
 
     var body: some View {
         let thin = downsample(samples, limit: 60)
+        let wMax = max(thin.map(\.w).max() ?? 0, 1)
         Chart {
             ForEach(Array(thin.enumerated()), id: \.offset) { _, s in
-                LineMark(x: .value("t", s.t), y: .value("g", s.w), series: .value("s", "w"))
+                LineMark(x: .value("t", s.t), y: .value("g", s.w / wMax), series: .value("s", "w"))
                     .foregroundStyle(ShotSeries.weight.color).lineStyle(StrokeStyle(lineWidth: 2.5)).interpolationMethod(.monotone)
             }
             ForEach(Array(thin.enumerated()), id: \.offset) { _, s in
                 if let p = s.p {
-                    LineMark(x: .value("t", s.t), y: .value("g", p * ShotSeries.pressure.scale), series: .value("s", "p"))
+                    LineMark(x: .value("t", s.t), y: .value("g", p / ShotChart.top), series: .value("s", "p"))
                         .foregroundStyle(ShotSeries.pressure.color.opacity(0.8)).lineStyle(StrokeStyle(lineWidth: 1.5)).interpolationMethod(.monotone)
                 }
             }
         }
+        .chartYScale(domain: 0...1.05)
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .accessibilityHidden(true)

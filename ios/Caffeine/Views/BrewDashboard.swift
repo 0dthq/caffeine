@@ -61,7 +61,7 @@ struct BrewDashboard: View {
                         .minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 2 * Theme.unit)
-                ThemePill(text: status.extracting ? "Brewing" : "Live", tone: .live, oneLine: true)
+                ThemePill(text: "Live", tone: .live, oneLine: true)
             }
             profileRow
         }

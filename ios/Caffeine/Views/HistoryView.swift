@@ -81,8 +81,7 @@ struct ShotDetailView: View {
         @Bindable var coach = coach
         Form {
             Section {
-                ShotChart(samples: shot.samples, zoomable: true, height: 360)
-                    .containerRelativeFrame(.vertical, alignment: .top) { h, _ in max(h * 0.5, 360) + 150 }
+                ShotChart(samples: shot.samples, zoomable: true, height: 340)
                 MetricsRow(metrics: shot.metrics, dose: shot.doseGrams)
                 LabeledContent("Peak flow", value: String(format: "%.1f g/s", shot.metrics.peakFlow))
                 if let d = shot.metrics.firstDrip { LabeledContent("First drip", value: String(format: "%.0f s", d)) }
