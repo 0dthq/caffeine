@@ -145,10 +145,11 @@ struct ShotChart: View {
                 ShotReadout(sample: s)
             } else {
                 Text(zoomable && window > 0 ? "Touch and hold, then drag, to read a moment" : "Touch or drag the graph to read a moment")
-                    .themeText(.subline).frame(maxWidth: .infinity, alignment: .center)
+                    .themeText(.subline).multilineTextAlignment(.center).minimumScaleFactor(0.6)
+                    .frame(maxWidth: .infinity, alignment: .center)
             }
         }
-        .frame(height: 14 * Theme.unit)
+        .frame(minHeight: 14 * Theme.unit)
         .contentShape(Rectangle())
         .onTapGesture { shown = nil }
     }
@@ -207,7 +208,7 @@ struct ShotChart: View {
                     })
             }
         }
-        .chartXAxisLabel("seconds · left: bar, ml/s · right: g")
+        .chartXAxisLabel { Text("seconds · left: bar, ml/s · right: g").lineLimit(2).minimumScaleFactor(0.6) }
         .chartLegend(.hidden)
         .chartYScale(domain: 0...Self.top)
         .chartYAxis {
