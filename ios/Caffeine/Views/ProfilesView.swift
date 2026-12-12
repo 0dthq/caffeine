@@ -16,21 +16,23 @@ struct ProfilesView: View {
         NavigationStack {
             List {
                 if let error {
-                    Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
+                    Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.estimate) }.listRowBackground(Theme.card.opacity(0.5))
                 }
                 ForEach(profiles) { p in
                     NavigationLink(value: p) { ProfileRow(profile: p, client: settings.machineClient, isLoaded: isLoaded(p)) }
                         .swipeActions(edge: .leading) {
-                            Button("Load") { Task { await load(p) } }.tint(.green)
+                            Button("Load") { Task { await load(p) } }.tint(Theme.accentFill)
                         }
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
                 if profiles.isEmpty && !loading && error == nil {
                     ContentUnavailableView("No profiles", systemImage: "slider.horizontal.3",
                                            description: Text(settings.machineURL == nil ? "Find your machine in Settings first." : "The machine has no profiles yet. Import one with the plus button."))
+                        .listRowBackground(Color.clear)
                 }
-            }
+            }.themeList()
             .overlay { if loading && profiles.isEmpty { ProgressView() } }
             .navigationTitle("Profiles")
+            .settingsGear()
             .navigationDestination(for: ProfileSummary.self) { ProfileDetailView(summary: $0) { Task { await refresh() } } }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -86,10 +88,10 @@ struct ProfileRow: View {
                     if let t = profile.temperature { Text(String(format: "%.0f °C", t)) }
                     if let w = profile.finalWeight { Text(String(format: "%.0f g", w)) }
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Theme.textSecondary)
             }
             Spacer()
-            if isLoaded { Label("Loaded", systemImage: "checkmark.circle.fill").labelStyle(.iconOnly).foregroundStyle(.green) }
+            if isLoaded { Label("Loaded", systemImage: "checkmark.circle.fill").labelStyle(.iconOnly).foregroundStyle(Theme.accent) }
         }
     }
 }
@@ -119,8 +121,8 @@ struct ProfileArt: View {
 
     private var placeholder: some View {
         ZStack {
-            Color.secondary.opacity(0.15)
-            Image(systemName: "cup.and.saucer").foregroundStyle(.secondary)
+            Theme.border
+            Image(systemName: "cup.and.saucer").foregroundStyle(Theme.textSecondary)
         }
     }
 }
@@ -151,12 +153,12 @@ struct ProfileImportView: View {
                     Button("Open a file", systemImage: "folder") { pickFile = true }
                 } footer: {
                     Text("Paste a Meticulous profile (exported from the machine or shared by someone). It's saved as a new profile; anything already on the machine stays.")
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
                 if coach.isAvailable {
                     Section {
                         if let suggestion {
                             Text(suggestion.name).font(.headline)
-                            Text(suggestion.reason).font(.footnote).foregroundStyle(.secondary)
+                            Text(suggestion.reason).font(.footnote).foregroundStyle(Theme.textSecondary)
                         } else if suggesting {
                             HStack { ProgressView(); Text("Asking the coach…") }
                         } else {
@@ -165,10 +167,10 @@ struct ProfileImportView: View {
                         }
                     } footer: {
                         Text("The coach reads the profile and proposes a short name.\(ProStore.proLabel) The profile is sent to Caffeine's coach service and its AI provider.")
-                    }
+                    }.listRowBackground(Theme.card.opacity(0.5))
                 }
-                if let error { Section { Text(error).foregroundStyle(.red) } }
-            }
+                if let error { Section { Text(error).foregroundStyle(Theme.critical) }.listRowBackground(Theme.card.opacity(0.5)) }
+            }.themeList()
             .navigationTitle("Import profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

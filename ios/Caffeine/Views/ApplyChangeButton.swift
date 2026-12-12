@@ -14,7 +14,7 @@ struct ApplyChangeButton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if done {
-                Label("Applied to the profile on your machine", systemImage: "checkmark.circle").font(.footnote).foregroundStyle(.green)
+                Label("Applied to the profile on your machine", systemImage: "checkmark.circle").font(.footnote).foregroundStyle(Theme.accent)
             } else if working {
                 ProgressView()
             } else {
@@ -22,7 +22,7 @@ struct ApplyChangeButton: View {
                     .buttonStyle(.bordered)
                     .disabled(settings.machineClient == nil)
             }
-            if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
+            if let message { Text(message).font(.footnote).foregroundStyle(Theme.textSecondary) }
         }
     }
 

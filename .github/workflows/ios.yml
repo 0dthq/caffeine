@@ -100,6 +100,9 @@ jobs:
       - name: Build and test
         run: |
           set -euo pipefail
+          # LayoutRenderTests writes its PNGs here (the test process sees it as RENDER_OUT).
+          mkdir -p "$RUNNER_TEMP/renders"
+          export TEST_RUNNER_RENDER_OUT="$RUNNER_TEMP/renders"
           xcodebuild test \
             -project ios/Caffeine.xcodeproj \
             -scheme Caffeine \
@@ -110,6 +113,14 @@ jobs:
             CODE_SIGN_IDENTITY=- \
             DEVELOPMENT_TEAM= \
             -quiet
+
+      - name: Upload layout renders
+        if: always() && steps.sim.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: layout-renders
+          path: ${{ runner.temp }}/renders
+          if-no-files-found: warn
 
       - name: Test summary (fail if no tests ran)
         if: always() && steps.sim.outcome == 'success'

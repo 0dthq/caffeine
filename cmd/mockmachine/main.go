@@ -226,8 +226,8 @@ func sampleStream(duration float64) []map[string]any {
 		f := 1.5 + 1.5*math.Sin(math.Pi*t/duration)
 		weight += f / hz
 		samples = append(samples, map[string]any{
-			"time":         t,
-			"profile_time": t,
+			"time":         t * 1000, // the machine reports milliseconds
+			"profile_time": t * 1000,
 			"shot": map[string]any{
 				"pressure":         round2(p),
 				"flow":             round2(f),
@@ -542,8 +542,8 @@ func fireOneShot(h *hub) {
 			"id":             shotID,
 			"state":          state,
 			"extracting":     extracting,
-			"time":           round2(t),
-			"profile_time":   round2(t),
+			"time":           round2(t * 1000), // milliseconds, as the machine sends them
+			"profile_time":   round2(t * 1000),
 			"loaded_profile": "Mock Espresso",
 			"profile":        nil,
 			"sensors": map[string]any{

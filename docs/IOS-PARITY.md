@@ -108,6 +108,8 @@ merges). A row marked `-` in `PR` was already present.
 | Machine address and discovery | present (iOS only: the web server has the address in its config) | | |
 | Pro, restore purchases, quota (iOS only) | kept in the code but hidden while everything is free, see "Free for now" | difference on purpose | |
 | Auto-analyze (iOS only) | present | | |
+| Navigation (iOS only) | Tabs: Home, Brew, Beans, Shots, Profiles. Settings opens from the gear at the top left of each tab, as a sheet | | |
+| Look and feel (iOS only) | Rivolt's design system (`ios/design`, `ios/Caffeine/Theme`): dark by default, Settings has Appearance (Dark, Light, System); Brew is a dashboard (state and profile header, metric tiles, Start, a grid of controls with Exit and Reset in the critical colour) | | |
 
 ## The (c) decisions
 

@@ -35,13 +35,13 @@ struct ProfileDetailView: View {
                             ProfileImageStore.remove(d.id); imageVersion += 1
                         }
                     }
-                } footer: { Text("Your picture is shown in Caffeine only. The machine keeps its own.") }
+                } footer: { Text("Your picture is shown in Caffeine only. The machine keeps its own.") }.listRowBackground(Theme.card.opacity(0.5))
 
                 Section("Profile") {
                     TextField("Name", text: Binding(get: { d.name }, set: { draft = d.renamed($0) }))
                     numberRow("Temperature", unit: "°C", path: [.key("temperature")], value: d.temperature, in: d)
                     numberRow("Final weight", unit: "g", path: [.key("final_weight")], value: d.finalWeight, in: d)
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
 
                 if !d.variables.isEmpty {
                     Section("Variables") {
@@ -49,7 +49,7 @@ struct ProfileDetailView: View {
                             numberRow(v["name"]?.stringValue ?? v["key"]?.stringValue ?? "Variable", unit: "",
                                       path: [.key("variables"), .index(i), .key("value")], value: v["value"]?.numberValue, in: d)
                         }
-                    }
+                    }.listRowBackground(Theme.card.opacity(0.5))
                 }
 
                 ForEach(Array(d.stages.enumerated()), id: \.offset) { i, stage in
@@ -59,7 +59,7 @@ struct ProfileDetailView: View {
                         }
                     } header: {
                         Text("\(i + 1). \(stage["name"]?.stringValue ?? "Stage") · \(stage["type"]?.stringValue ?? "")")
-                    }
+                    }.listRowBackground(Theme.card.opacity(0.5))
                 }
 
                 Section {
@@ -68,15 +68,15 @@ struct ProfileDetailView: View {
                         .disabled(busy || dirty)
                 } footer: {
                     if dirty { Text("Save your changes before loading.") }
-                }
-                if let error { Section { Text(error).foregroundStyle(.red) } }
-                if saved && !dirty { Section { Label("Saved on the machine.", systemImage: "checkmark.circle").foregroundStyle(.green) } }
+                }.listRowBackground(Theme.card.opacity(0.5))
+                if let error { Section { Text(error).foregroundStyle(Theme.critical) }.listRowBackground(Theme.card.opacity(0.5)) }
+                if saved && !dirty { Section { Label("Saved on the machine.", systemImage: "checkmark.circle").foregroundStyle(Theme.accent) }.listRowBackground(Theme.card.opacity(0.5)) }
             } else if let error {
-                Section { Text(error).foregroundStyle(.red) }
+                Section { Text(error).foregroundStyle(Theme.critical) }.listRowBackground(Theme.card.opacity(0.5))
             } else {
                 ProgressView()
             }
-        }
+        }.themeList()
         .navigationTitle(summary.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -110,7 +110,7 @@ struct ProfileDetailView: View {
                 .keyboardType(.numbersAndPunctuation)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 90)
-            if !unit.isEmpty { Text(unit).foregroundStyle(.secondary) }
+            if !unit.isEmpty { Text(unit).foregroundStyle(Theme.textSecondary) }
         }
     }
 
@@ -160,7 +160,7 @@ struct ProfileJSONView: View {
                     .font(.system(.footnote, design: .monospaced))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                if let error { Text(error).foregroundStyle(.red).padding(.horizontal) }
+                if let error { Text(error).foregroundStyle(Theme.critical).padding(.horizontal) }
             }
             .navigationTitle("Raw JSON")
             .navigationBarTitleDisplayMode(.inline)

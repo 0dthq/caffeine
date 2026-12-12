@@ -28,7 +28,7 @@ struct CompareView: View {
                     .font(.callout.monospacedDigit())
                 } header: {
                     Text("\(a.name) (A) and \(b.name) (B)")
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
                 Section {
                     if let report {
                         ShotAnalysisView.sections(report)
@@ -41,8 +41,8 @@ struct CompareView: View {
                     Text("Coach")
                 } footer: {
                     Text("Comparing sends both shots in full (readings, notes, rating, taste, dose, grind, bag and profile) to Caffeine's coach service and its AI provider.\(ProStore.proLabel) The service doesn't store them.")
-                }
-            }
+                }.listRowBackground(Theme.card.opacity(0.5))
+            }.themeList()
             .navigationTitle("Compare")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
@@ -51,7 +51,7 @@ struct CompareView: View {
 
     private func row(_ title: String, _ x: Double, _ y: Double, _ format: String) -> some View {
         GridRow {
-            Text(title).foregroundStyle(.secondary).gridColumnAlignment(.leading)
+            Text(title).foregroundStyle(Theme.textSecondary).gridColumnAlignment(.leading)
             Text(String(format: format, x))
             Text(String(format: format, y))
         }

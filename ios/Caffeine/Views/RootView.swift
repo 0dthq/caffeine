@@ -14,22 +14,21 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// The shot just finished, shown right away so the user can rate it.
     @State private var justFinished: ShotRecord?
+    @State private var tab: AppTab = .home
 
     var body: some View {
         @Bindable var coach = coach
-        TabView {
-            HomeView()
-                .tabItem { Label("Home", systemImage: "house") }
+        TabView(selection: $tab) {
+            HomeView(openBrew: { tab = .brew })
+                .tabItem { AppTab.home.label }.tag(AppTab.home)
             BrewView(justFinished: $justFinished)
-                .tabItem { Label("Brew", systemImage: "cup.and.saucer") }
-            ProfilesView()
-                .tabItem { Label("Profiles", systemImage: "slider.horizontal.3") }
-            HistoryView()
-                .tabItem { Label("Shots", systemImage: "list.bullet") }
+                .tabItem { AppTab.brew.label }.tag(AppTab.brew)
             BeansView()
-                .tabItem { Label("Beans", systemImage: "leaf") }
-            SettingsView()
-                .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tabItem { AppTab.beans.label }.tag(AppTab.beans)
+            HistoryView()
+                .tabItem { AppTab.shots.label }.tag(AppTab.shots)
+            ProfilesView()
+                .tabItem { AppTab.profiles.label }.tag(AppTab.profiles)
         }
         .sheet(isPresented: $coach.needsPro) { PaywallView() }
         .onChange(of: notifications.preheatRequested) { _, asked in
@@ -105,4 +104,19 @@ struct RootView: View {
             }
         }
     }
+}
+
+/// The tabs, in the order of the tab bar. Settings is not a tab: it opens from the gear on each of them.
+enum AppTab: String, CaseIterable, Hashable {
+    case home = "Home", brew = "Brew", beans = "Beans", shots = "Shots", profiles = "Profiles"
+    var icon: String {
+        switch self {
+        case .home: return "house"
+        case .brew: return "cup.and.saucer"
+        case .beans: return "leaf"
+        case .shots: return "chart.xyaxis.line"
+        case .profiles: return "slider.horizontal.3"
+        }
+    }
+    var label: Label<Text, Image> { Label(rawValue, systemImage: icon) }
 }

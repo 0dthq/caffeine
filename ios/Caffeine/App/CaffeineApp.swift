@@ -13,6 +13,7 @@ struct CaffeineApp: App {
     private let container: ModelContainer
 
     init() {
+        Theme.registerFonts()
         let store = ProStore()
         _store = State(initialValue: store)
         _coach = State(initialValue: CoachModel(store: store))
@@ -33,6 +34,9 @@ struct CaffeineApp: App {
                 .environment(notifications)
                 .environment(store)
                 .environment(coach)
+                .followsAppearance(settings)
+                .tint(Theme.accent)
+                .font(Theme.sans(ThemeTokens.typeValue))
         }
         .modelContainer(container)
     }

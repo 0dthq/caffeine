@@ -1,0 +1,146 @@
+import SwiftUI
+import CaffeineKit
+
+/// The connected Brew screen: a header with the state and the profile, metric tiles, one primary action and a grid of controls.
+/// It takes plain values so a test can render it at any width.
+struct BrewDashboard: View {
+    let status: MachineStatus
+    let profiles: [ProfileSummary]
+    let samples: [ShotSample]
+    let busy: Bool
+    let message: String?
+    let onAction: (String) -> Void
+    let onLoad: (String) -> Void
+
+    /// What the main button does: Start, or Stop (in the critical colour) while the machine is extracting.
+    struct Primary: Equatable {
+        let title: String, action: String, icon: String, destructive: Bool
+    }
+
+    struct Control: Equatable {
+        let title: String, action: String, icon: String, destructive: Bool
+    }
+
+    static func primary(for s: MachineStatus) -> Primary {
+        s.extracting ? Primary(title: "Stop", action: "stop", icon: "stop.fill", destructive: true)
+                     : Primary(title: "Start", action: "start", icon: "play.fill", destructive: false)
+    }
+
+    /// The grid under the main button. Reset and Exit are destructive; the web gates on the machine's own `extracting` flag.
+    static func controls(for s: MachineStatus) -> [Control] {
+        if s.extracting { return [Control(title: "Continue", action: "continue", icon: "forward.fill", destructive: false)] }
+        return [
+            Control(title: "Tare", action: "tare", icon: "scalemass", destructive: false),
+            Control(title: "Preheat", action: "preheat", icon: "flame", destructive: false),
+            Control(title: "Purge", action: "purge", icon: "drop", destructive: false),
+            Control(title: "Raise", action: "home", icon: "arrow.up.to.line", destructive: false),
+            Control(title: "Reset", action: "reset", icon: "arrow.counterclockwise", destructive: true),
+            Control(title: "Exit", action: "abort", icon: "xmark.circle", destructive: true),
+        ]
+    }
+
+    var body: some View {
+        VStack(spacing: 4 * Theme.unit) {
+            header
+            // While brewing, Stop sits right under the header so it never scrolls away below the graph.
+            if status.extracting { primaryButton }
+            if !samples.isEmpty { ShotChart(samples: samples, height: status.extracting ? 260 : 300).themeCard() }
+            metrics
+            if !status.extracting { primaryButton }
+            controlsView
+        }
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 3 * Theme.unit) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: Theme.unit) {
+                    Text("Meticulous").themeText(.label)
+                    Text(MachinePhase.label(for: status.state ?? "idle"))
+                        .themeText(.title)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                Spacer(minLength: 2 * Theme.unit)
+                ThemePill(text: "Live", tone: .live, oneLine: true)
+            }
+            profileRow
+        }
+        .themeHero(live: status.extracting ? .charging : .none)
+    }
+
+    private var loadedID: String? {
+        profiles.first { $0.name.caseInsensitiveCompare(status.loadedProfile ?? "") == .orderedSame }?.id
+    }
+
+    @ViewBuilder private var profileRow: some View {
+        let loaded = status.loadedProfile ?? ""
+        if profiles.isEmpty || status.extracting {
+            if !loaded.isEmpty { Text(loaded).themeText(.value).lineLimit(2) }
+        } else {
+            Menu {
+                ForEach(profiles) { p in
+                    Button { if p.id != loadedID { onLoad(p.id) } } label: {
+                        if p.id == loadedID { Label(p.name, systemImage: "checkmark") } else { Text(p.name) }
+                    }
+                }
+            } label: {
+                HStack(spacing: 2 * Theme.unit) {
+                    Text(loaded.isEmpty ? "Choose a profile" : loaded)
+                        .themeText(.value, color: Theme.textPrimary)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down").themeText(.caption)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 3 * Theme.unit)
+                .frame(minHeight: 11 * Theme.unit)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radiusInner, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Theme.radiusInner, style: .continuous).strokeBorder(Theme.borderStrong, lineWidth: 1))
+            }
+            .disabled(busy)
+            .accessibilityLabel("Profile, \(loaded.isEmpty ? "none" : loaded)")
+        }
+    }
+
+    // MARK: Metrics
+
+    private var metrics: some View {
+        VStack(spacing: 2 * Theme.unit) {
+            ThemeMetricTile(label: "Weight", value: Self.format(status.sensors.w), unit: "g", large: true)
+            // Four equal tiles: monospaced values that shrink a little before they would wrap, so they fit an iPhone SE.
+            HStack(spacing: 2 * Theme.unit) {
+                ThemeMetricTile(label: "bar", value: Self.format(status.sensors.p))
+                ThemeMetricTile(label: "ml/s", value: Self.format(status.sensors.f))
+                ThemeMetricTile(label: "g/s", value: Self.format(status.sensors.g))
+                ThemeMetricTile(label: "°C", value: Self.format(status.sensors.t))
+            }
+        }
+    }
+
+    static func format(_ value: Double?) -> String { value.map { String(format: "%.1f", $0) } ?? "–" }
+
+    // MARK: Controls
+
+    private var primaryButton: some View {
+        let primary = Self.primary(for: status)
+        return Button { onAction(primary.action) } label: { Label(primary.title, systemImage: primary.icon) }
+            .buttonStyle(ThemePrimaryButtonStyle(destructive: primary.destructive))
+            .disabled(busy)
+    }
+
+    private var controlsView: some View {
+        VStack(spacing: 3 * Theme.unit) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2 * Theme.unit), count: 3), spacing: 2 * Theme.unit) {
+                ForEach(Self.controls(for: status), id: \.action) { c in
+                    Button { onAction(c.action) } label: { Label(c.title, systemImage: c.icon) }
+                        .buttonStyle(ThemeControlButtonStyle(destructive: c.destructive))
+                        .disabled(busy)
+                }
+            }
+            if let message { Text(message).themeText(.subline) }
+            Text("Shots are saved on this phone when they finish.").themeText(.subline)
+        }
+    }
+}

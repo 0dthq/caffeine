@@ -14,7 +14,7 @@ struct ShotAnalysisView: View {
                 Text("The numbers").font(.subheadline.bold())
                 ForEach(Array(parsed.observations.enumerated()), id: \.offset) { _, o in
                     VStack(alignment: .leading, spacing: 2) {
-                        if !o.label.isEmpty { Text(o.label).font(.caption.bold()).foregroundStyle(.secondary) }
+                        if !o.label.isEmpty { Text(o.label).font(.caption.bold()).foregroundStyle(Theme.textSecondary) }
                         Text(ShotDetailView.markdown(o.body))
                     }
                 }

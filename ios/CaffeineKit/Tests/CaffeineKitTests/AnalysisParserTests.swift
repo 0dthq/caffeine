@@ -69,5 +69,10 @@ final class AnalysisParserTests: XCTestCase {
         XCTAssertEqual(MachinePhase.label(for: "retracting"), "Purging")
         XCTAssertEqual(MachinePhase.label(for: "Pressure Hold"), "Pressure Hold")
         XCTAssertEqual(MachinePhase.label(for: nil), "–")
+        XCTAssertEqual(MachinePhase.label(for: "extracting"), "Brewing")
+        XCTAssertEqual(MachinePhase.label(for: "heating"), "Heating")
+        XCTAssertEqual(MachinePhase.label(for: "idle"), "Idle")
+        XCTAssertEqual(MachinePhase.label(for: "purge"), "Purging")
+        XCTAssertEqual(MachinePhase.label(for: "click"), "Click")
     }
 }

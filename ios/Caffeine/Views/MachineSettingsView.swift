@@ -16,17 +16,17 @@ struct MachineSettingsView: View {
             ForEach(MachineSettingsSchema.fields.filter { values[$0.key] != nil }) { field in
                 VStack(alignment: .leading, spacing: 2) {
                     control(field)
-                    if let hint = field.hint { Text(hint).font(.caption).foregroundStyle(.secondary) }
+                    if let hint = field.hint { Text(hint).font(.caption).foregroundStyle(Theme.textSecondary) }
                 }
             }
             let advanced = MachineSettingsSchema.advanced(values)
             if !advanced.isEmpty {
                 Section("Other (read only)") {
                     ForEach(advanced, id: \.key) { LabeledContent($0.key, value: $0.value) }
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
             }
-            if let message { Section { Text(message).foregroundStyle(.secondary) } }
-        }
+            if let message { Section { Text(message).foregroundStyle(Theme.textSecondary) }.listRowBackground(Theme.card.opacity(0.5)) }
+        }.themeList()
         .navigationTitle("Machine settings")
         .task { await load() }
         .refreshable { await load() }
@@ -103,14 +103,14 @@ struct PreheatRemindersView: View {
                                 Text(s.displayName).font(.headline)
                                 Text(String(format: "%02d:%02d", s.hour, s.minute) + " · " + s.daysText).font(.subheadline.monospacedDigit())
                                 if let next = s.nextTrigger(after: Date()) {
-                                    Text("Next: ") .font(.caption).foregroundStyle(.secondary) + Text(next, format: .dateTime.weekday(.abbreviated).hour().minute()).font(.caption).foregroundStyle(.secondary)
+                                    Text("Next: ") .font(.caption).foregroundStyle(Theme.textSecondary) + Text(next, format: .dateTime.weekday(.abbreviated).hour().minute()).font(.caption).foregroundStyle(Theme.textSecondary)
                                 }
                                 if let last = s.lastTrigger(before: Date()) {
-                                    Text("Last: ").font(.caption).foregroundStyle(.secondary) + Text(last, format: .dateTime.weekday(.abbreviated).hour().minute()).font(.caption).foregroundStyle(.secondary)
+                                    Text("Last: ").font(.caption).foregroundStyle(Theme.textSecondary) + Text(last, format: .dateTime.weekday(.abbreviated).hour().minute()).font(.caption).foregroundStyle(Theme.textSecondary)
                                 }
                             }
                             Spacer()
-                            if !s.enabled { Text("Off").foregroundStyle(.secondary) }
+                            if !s.enabled { Text("Off").foregroundStyle(Theme.textSecondary) }
                         }
                     }
                     .foregroundStyle(.primary)
@@ -118,17 +118,17 @@ struct PreheatRemindersView: View {
                 .onDelete { idx in for i in idx { notifications.remove(notifications.schedules[i]) } }
             } footer: {
                 Text("An iPhone app can't start your machine in the background, so a reminder is a notification: tap Preheat now and Caffeine sends the command when it opens. Your machine keeps its own auto-preheat setting, which works without the phone.")
-            }
+            }.listRowBackground(Theme.card.opacity(0.5))
             Section {
                 Button { Task { testSent = await notifications.sendTest() ? "Sent. It arrives in a few seconds; leave the app to see it. A test does not preheat the machine." : "Notifications are off for Caffeine." } } label: {
                     Label("Send a test reminder", systemImage: "bell.badge")
                 }
-                if let testSent { Text(testSent).font(.footnote).foregroundStyle(.secondary) }
-            }
+                if let testSent { Text(testSent).font(.footnote).foregroundStyle(Theme.textSecondary) }
+            }.listRowBackground(Theme.card.opacity(0.5))
             if notifications.authorized == false {
-                Section { Text("Notifications are off for Caffeine. Turn them on in the Settings app to get reminders.").foregroundStyle(.secondary) }
+                Section { Text("Notifications are off for Caffeine. Turn them on in the Settings app to get reminders.").foregroundStyle(Theme.textSecondary) }.listRowBackground(Theme.card.opacity(0.5))
             }
-        }
+        }.themeList()
         .navigationTitle("Preheat reminders")
         .toolbar { Button("Add", systemImage: "plus") { editing = PreheatSchedule() } }
         .sheet(item: $editing) { s in
@@ -172,9 +172,9 @@ struct PreheatEditView: View {
                             get: { schedule.weekdays.contains(d) },
                             set: { if $0 { schedule.weekdays.insert(d) } else { schedule.weekdays.remove(d) } }))
                     }
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
                 Toggle("On", isOn: $schedule.enabled)
-            }
+            }.themeList()
             .navigationTitle("Preheat reminder")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

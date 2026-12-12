@@ -11,8 +11,9 @@ struct HistoryView: View {
         NavigationStack {
             Group {
                 if shots.isEmpty {
-                    ContentUnavailableView("No shots yet", systemImage: "cup.and.saucer",
+                    ContentUnavailableView("No shots yet", systemImage: "chart.xyaxis.line",
                                            description: Text("Pull a shot on your Meticulous, or with a connected scale, and it shows up here."))
+                        .themePage()
                 } else {
                     List {
                         ForEach(shots) { shot in
@@ -21,11 +22,12 @@ struct HistoryView: View {
                         .onDelete { idx in
                             for i in idx { context.delete(shots[i]) }
                             try? context.save()
-                        }
-                    }
+                        }.listRowBackground(Theme.card.opacity(0.5))
+                    }.themeList()
                 }
             }
             .navigationTitle("Shots")
+            .settingsGear()
             .refreshable {
                 if let client = settings.machineClient { await ShotSaver(context: context, settings: settings).syncHistory(from: client) }
             }
@@ -43,7 +45,7 @@ struct ShotRow: View {
             HStack {
                 Text(shot.name).font(.headline)
                 Spacer()
-                if let r = shot.rating { Text(String(repeating: "★", count: r)).foregroundStyle(.orange) }
+                if let r = shot.rating { Text(String(repeating: "★", count: r)).foregroundStyle(Theme.estimate) }
             }
             HStack(spacing: 12) {
                 Text(shot.startedAt, format: .dateTime.month().day().hour().minute())
@@ -52,8 +54,8 @@ struct ShotRow: View {
                 Text(shot.source.displayName)
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
-            Sparkline(samples: shot.samples).frame(height: 22)
+            .foregroundStyle(Theme.textSecondary)
+            Sparkline(samples: shot.samples).frame(height: 64).padding(.top, 2)
         }
     }
 }
@@ -79,13 +81,13 @@ struct ShotDetailView: View {
         @Bindable var coach = coach
         Form {
             Section {
-                ShotChart(samples: shot.samples, zoomable: true)
+                ShotChart(samples: shot.samples, zoomable: true, height: 340)
                 MetricsRow(metrics: shot.metrics, dose: shot.doseGrams)
                 LabeledContent("Peak flow", value: String(format: "%.1f g/s", shot.metrics.peakFlow))
                 if let d = shot.metrics.firstDrip { LabeledContent("First drip", value: String(format: "%.0f s", d)) }
                 LabeledContent("Readings", value: "\(shot.samples.count)")
                 if !shot.profileName.isEmpty { LabeledContent("Profile", value: shot.profileName) }
-            }
+            }.listRowBackground(Theme.card.opacity(0.5))
             Section("Your notes") {
                 TextField("Name", text: $shot.name)
                 Picker("Rating", selection: $shot.rating) {
@@ -129,18 +131,18 @@ struct ShotDetailView: View {
                             Task { await voice.start() }
                         }
                     }
-                    if voice.listening { Text(voice.text).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
+                    if voice.listening { Text(voice.text).font(.footnote).foregroundStyle(Theme.textSecondary).lineLimit(2) }
                 }
                 EmptyView().onChange(of: voice.listening) { was, now in
                     guard was, !now, !voice.text.isEmpty else { return }
                     shot.note += (shot.note.isEmpty ? "" : " ") + voice.text
                     voice.clearText()
                 }
-                if let m = voice.message { Text(m).font(.footnote).foregroundStyle(.secondary) }
-            }
+                if let m = voice.message { Text(m).font(.footnote).foregroundStyle(Theme.textSecondary) }
+            }.listRowBackground(Theme.card.opacity(0.5))
             coachSection
             compareSection
-        }
+        }.themeList()
         .navigationTitle(shot.name)
         .navigationBarTitleDisplayMode(.inline)
         .alert("Coach", isPresented: Binding(get: { coach.message != nil }, set: { if !$0 { coach.message = nil } })) {
@@ -169,7 +171,7 @@ struct ShotDetailView: View {
                 }
             } footer: {
                 Text("The coach compares the two shots side by side.\(ProStore.proLabel)")
-            }
+            }.listRowBackground(Theme.card.opacity(0.5))
             .sheet(item: $comparing) { CompareView(a: shot, b: $0) }
         }
     }
@@ -185,8 +187,8 @@ struct ShotDetailView: View {
             if let change = shot.suggestionChange {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Next shot: \(change)").font(.headline)
-                    if let why = shot.suggestionRationale { Text(why).foregroundStyle(.secondary) }
-                    if let c = shot.suggestionConfidence, !c.isEmpty { Text("Confidence: \(c)").font(.caption).foregroundStyle(.secondary) }
+                    if let why = shot.suggestionRationale { Text(why).foregroundStyle(Theme.textSecondary) }
+                    if let c = shot.suggestionConfidence, !c.isEmpty { Text("Confidence: \(c)").font(.caption).foregroundStyle(Theme.textSecondary) }
                     if let k = shot.suggestionVarKey, let after = shot.suggestionAfter {
                         if let before = shot.suggestionBefore {
                             Text("\(k): \(before.formatted()) → \(after.formatted())").font(.callout.monospacedDigit())
@@ -215,7 +217,7 @@ struct ShotDetailView: View {
             } else {
                 Text("Asking the coach sends this shot's readings and notes to Caffeine's coach service and its AI provider. The service doesn't store them.")
             }
-        }
+        }.listRowBackground(Theme.card.opacity(0.5))
     }
 
     static func markdown(_ s: String) -> AttributedString {
