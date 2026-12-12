@@ -27,6 +27,7 @@ struct ProfilesView: View {
                 if profiles.isEmpty && !loading && error == nil {
                     ContentUnavailableView("No profiles", systemImage: "slider.horizontal.3",
                                            description: Text(settings.machineURL == nil ? "Find your machine in Settings first." : "The machine has no profiles yet. Import one with the plus button."))
+                        .listRowBackground(Color.clear)
                 }
             }.themeList()
             .overlay { if loading && profiles.isEmpty { ProgressView() } }

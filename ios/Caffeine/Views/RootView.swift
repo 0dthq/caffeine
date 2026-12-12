@@ -114,7 +114,7 @@ enum AppTab: String, CaseIterable, Hashable {
         case .home: return "house"
         case .brew: return "cup.and.saucer"
         case .beans: return "leaf"
-        case .shots: return "list.bullet"
+        case .shots: return "chart.xyaxis.line"
         case .profiles: return "slider.horizontal.3"
         }
     }

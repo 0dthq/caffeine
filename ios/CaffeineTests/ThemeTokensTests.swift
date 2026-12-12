@@ -1,5 +1,6 @@
 import SwiftUI
 import XCTest
+import UIKit
 @testable import Caffeine
 
 /// ios/design/tokens.json is Rivolt's design file, and ThemeTokens.swift is generated from it. These fail when the two drift
@@ -48,9 +49,9 @@ final class ThemeTokensTests: XCTestCase {
     func testNumericScalarsMatchTheJSON() throws {
         var json: [String: Double] = [:]
         for (name, s) in try doc().scalars { if case let .number(n) = s.value { json[name] = n } }
-        // The generator joins "type.caption" into "typeCaption", so compare the values, then the count.
-        XCTAssertEqual(json.count, ThemeTokens.allScalars.count)
-        XCTAssertEqual(json.values.sorted(), ThemeTokens.allScalars.values.sorted())
+        // Compare name by name (ignoring "." and case: the generator joins "type.caption" into "typeCaption"), so two swapped values fail.
+        func norm(_ d: [String: Double]) -> [String: Double] { Dictionary(uniqueKeysWithValues: d.map { ($0.key.replacingOccurrences(of: ".", with: "").lowercased(), $0.value) }) }
+        XCTAssertEqual(norm(json), norm(ThemeTokens.allScalars))
     }
 
     func testDarkIsRivoltsPalette() {
@@ -68,5 +69,18 @@ final class ThemeTokensTests: XCTestCase {
         let s = AppSettings(defaults: defaults)
         s.appearance = .light
         XCTAssertEqual(AppSettings(defaults: defaults).appearance, .light)
+    }
+}
+
+@MainActor
+final class AppearanceWindowsTests: XCTestCase {
+    func testWindowOverrideFollowsTheChoiceAndSystemHandsBackToThePhone() {
+        let window = UIWindow(frame: .zero)
+        AppearanceWindows.apply(.dark, to: [window])
+        XCTAssertEqual(window.overrideUserInterfaceStyle, .dark)
+        AppearanceWindows.apply(.light, to: [window])
+        XCTAssertEqual(window.overrideUserInterfaceStyle, .light)
+        AppearanceWindows.apply(.system, to: [window])
+        XCTAssertEqual(window.overrideUserInterfaceStyle, .unspecified)
     }
 }

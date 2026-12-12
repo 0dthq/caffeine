@@ -1,8 +1,8 @@
 # iPhone design tokens (Caffeine)
 
-Copied from Rivolt's `ios/design` (github.com/apohor/rivolt): the same web look, so both apps match. In Caffeine,
+Copied from Rivolt's `ios/Design` (github.com/apohor/rivolt): the same web look, so both apps match. In Caffeine,
 `tokens.json` is a copy: change it in Rivolt (it is generated there from the web CSS), copy it here, then run
-`python3 ios/design/generate_theme.py` to regenerate `ios/Caffeine/Theme/ThemeTokens.swift`. Never hand-edit either file.
+`python3 ios/Design/generate_theme.py` to regenerate `ios/Caffeine/Theme/ThemeTokens.swift`. Never hand-edit either file.
 `CaffeineTests/ThemeTokensTests.swift` fails when the two disagree. Dark is the default; Settings has Dark / Light / System.
 Rivolt-specific parts (charger, vehicle, map, tab bar drawing) are not ported; the text below is Rivolt's.
 

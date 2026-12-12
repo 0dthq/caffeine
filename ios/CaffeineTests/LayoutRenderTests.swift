@@ -69,6 +69,47 @@ final class LayoutRenderTests: XCTestCase {
         }
     }
 
+    private var shotSamples: [ShotSample] {
+        (0..<60).map { i in
+            let t = Double(i) * 0.5
+            return ShotSample(t: t, w: min(40, max(0, (t - 6) * 1.6)), f: t < 6 ? 0.3 : 2.1, p: t < 4 ? t * 2 : 8.5 - (t - 4) * 0.12, temp: 92)
+        }
+    }
+
+    func testShotDetailGraphWithASelectionAtBothWidths() {
+        let metrics = ShotMetrics(samples: shotSamples)
+        for w in widths {
+            let image = render("shot-detail", width: w) {
+                VStack(spacing: 4 * Theme.unit) {
+                    ShotChart(samples: shotSamples, zoomable: true, height: 360, initialSelection: 15).themeCard()
+                    MetricsRow(metrics: metrics, dose: 18)
+                }
+            }
+            XCTAssertGreaterThan(image.size.height, 520, "the graph is the hero at \(w)")
+        }
+    }
+
+    func testShotRowSparklineIsBigAndReadoutShowsEveryValue() {
+        for w in widths {
+            let image = render("shot-row", width: w) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Damian's LRv2").themeText(.value, color: Theme.textPrimary)
+                    Sparkline(samples: shotSamples).frame(height: 64)
+                }.themeCard()
+            }
+            XCTAssertGreaterThan(image.size.height, 64)
+            render("shot-readout", width: w) { ShotReadout(sample: shotSamples[30]) }
+        }
+        let chart = ShotChart(samples: shotSamples, initialSelection: 15.2)
+        XCTAssertEqual(chart.selectedSample?.t, 15.0)
+        XCTAssertNil(ShotChart(samples: shotSamples).selectedSample)
+    }
+
+    func testShotsTabIconIsTheShotCurve() {
+        XCTAssertEqual(AppTab.shots.icon, "chart.xyaxis.line")
+        XCTAssertNotNil(UIImage(systemName: AppTab.shots.icon))
+    }
+
     func testHomeStripRendersOnOneLine() {
         for w in widths {
             for (name, detail) in [("Meticulous", "Idle · 25 °C"), ("MeticulousMediumCoffeeCanister", "Preheating · 92 °C")] {

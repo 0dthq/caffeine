@@ -70,7 +70,7 @@ targets:
     sources:
       - path: CaffeineTests
       # Rivolt's design file, read by ThemeTokensTests to check ThemeTokens.swift against it.
-      - path: design/tokens.json
+      - path: Design/tokens.json
         buildPhase: resources
     dependencies:
       - target: Caffeine

@@ -34,7 +34,7 @@ struct CaffeineApp: App {
                 .environment(notifications)
                 .environment(store)
                 .environment(coach)
-                .preferredColorScheme(settings.appearance.colorScheme)
+                .followsAppearance(settings)
                 .tint(Theme.accent)
                 .font(Theme.sans(ThemeTokens.typeValue))
         }

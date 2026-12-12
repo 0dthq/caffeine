@@ -42,8 +42,8 @@ struct BrewDashboard: View {
     var body: some View {
         VStack(spacing: 4 * Theme.unit) {
             header
+            if !samples.isEmpty { ShotChart(samples: samples, height: 300).themeCard() }
             metrics
-            if !samples.isEmpty { ShotChart(samples: samples).themeCard() }
             controlsView
         }
     }
@@ -79,7 +79,7 @@ struct BrewDashboard: View {
         } else {
             Menu {
                 ForEach(profiles) { p in
-                    Button { onLoad(p.id) } label: {
+                    Button { if p.id != loadedID { onLoad(p.id) } } label: {
                         if p.id == loadedID { Label(p.name, systemImage: "checkmark") } else { Text(p.name) }
                     }
                 }
