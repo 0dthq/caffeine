@@ -26,6 +26,7 @@ struct HistoryView: View {
                 }
             }
             .navigationTitle("Shots")
+            .settingsGear()
             .refreshable {
                 if let client = settings.machineClient { await ShotSaver(context: context, settings: settings).syncHistory(from: client) }
             }

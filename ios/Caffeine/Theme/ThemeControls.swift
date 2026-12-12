@@ -57,7 +57,7 @@ struct ThemePrimaryButtonStyle: ButtonStyle {
                 .font(Theme.sans(ThemeTokens.typeHeadline, .semibold, relativeTo: .headline))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .foregroundStyle(isEnabled ? Color.white : Theme.textTertiary)
+                .foregroundStyle(isEnabled ? (destructive ? Theme.onAccentPill : Color.white) : Theme.textTertiary)
                 .frame(maxWidth: .infinity, minHeight: 14 * Theme.unit)
                 .background(
                     isEnabled ? (destructive ? Theme.critical : Theme.accentButton).opacity(configuration.isPressed ? 0.85 : 1) : Theme.border,

@@ -56,6 +56,7 @@ struct BeansView: View {
                 }
             }
             .navigationTitle("Beans")
+            .settingsGear()
             .toolbar {
                 Menu("Options", systemImage: "ellipsis.circle") {
                     Toggle("Show archived", isOn: $showArchived)

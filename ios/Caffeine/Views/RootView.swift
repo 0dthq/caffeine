@@ -14,22 +14,21 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// The shot just finished, shown right away so the user can rate it.
     @State private var justFinished: ShotRecord?
+    @State private var tab: AppTab = .home
 
     var body: some View {
         @Bindable var coach = coach
-        TabView {
-            HomeView()
-                .tabItem { Label("Home", systemImage: "house") }
+        TabView(selection: $tab) {
+            HomeView(openBrew: { tab = .brew })
+                .tabItem { Label("Home", systemImage: "house") }.tag(AppTab.home)
             BrewView(justFinished: $justFinished)
-                .tabItem { Label("Brew", systemImage: "cup.and.saucer") }
-            ProfilesView()
-                .tabItem { Label("Profiles", systemImage: "slider.horizontal.3") }
-            HistoryView()
-                .tabItem { Label("Shots", systemImage: "list.bullet") }
+                .tabItem { Label("Brew", systemImage: "cup.and.saucer") }.tag(AppTab.brew)
             BeansView()
-                .tabItem { Label("Beans", systemImage: "leaf") }
-            SettingsView()
-                .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tabItem { Label("Beans", systemImage: "leaf") }.tag(AppTab.beans)
+            HistoryView()
+                .tabItem { Label("Shots", systemImage: "list.bullet") }.tag(AppTab.shots)
+            ProfilesView()
+                .tabItem { Label("Profiles", systemImage: "slider.horizontal.3") }.tag(AppTab.profiles)
         }
         .sheet(isPresented: $coach.needsPro) { PaywallView() }
         .onChange(of: notifications.preheatRequested) { _, asked in
@@ -106,3 +105,5 @@ struct RootView: View {
         }
     }
 }
+
+enum AppTab: Hashable { case home, brew, beans, shots, profiles }

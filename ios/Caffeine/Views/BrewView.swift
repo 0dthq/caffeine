@@ -34,6 +34,7 @@ struct BrewView: View {
             }
             .themePage()
             .navigationTitle("Brew")
+            .settingsGear()
             .task(id: machine.state == .connected) {
                 if machine.state == .connected, let c = settings.machineClient { profiles = (try? await c.profiles()) ?? [] }
             }

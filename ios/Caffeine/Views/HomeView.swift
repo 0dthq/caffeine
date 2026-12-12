@@ -13,16 +13,18 @@ struct HomeView: View {
     @State private var profileCount: Int?
     @State private var message: String?
 
+    /// Switches to the Brew tab.
+    var openBrew: () -> Void = {}
+
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    LabeledContent("Machine") {
-                        Label(machineText, systemImage: machine.state == .connected ? "checkmark.circle.fill" : "circle.dashed")
-                            .foregroundStyle(machine.state == .connected ? Theme.accent : Theme.textSecondary)
-                    }
-                    if let name = settings.machineName { LabeledContent("Name", value: name) }
-                    if !settings.machineAddress.isEmpty { LabeledContent("Address", value: settings.machineAddress) }
+                    statusStrip
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+                Section {
                     LabeledContent("Profiles", value: profileCount.map(String.init) ?? "–")
                     LabeledContent("Shots on this phone", value: "\(shots.count)")
                     LabeledContent("Last sync") {
@@ -37,8 +39,6 @@ struct HomeView: View {
                 }
                 if let s = machine.status, machine.state == .connected {
                     Section("Right now") {
-                        LabeledContent("State", value: MachinePhase.label(for: s.state ?? "idle"))
-                        if let t = s.sensors.t { LabeledContent("Temperature", value: String(format: "%.1f °C", t)) }
                         if let w = s.sensors.w { LabeledContent("Weight", value: String(format: "%.1f g", w)) }
                         if let p = s.loadedProfile, !p.isEmpty { LabeledContent("Profile", value: p) }
                         if PreheatState.isPreheating(lastSent: settings.lastPreheatSent, temperature: s.sensors.t) {
@@ -64,6 +64,7 @@ struct HomeView: View {
                 }
             }.themeList()
             .navigationTitle("Home")
+            .settingsGear()
             .navigationDestination(for: ShotRecord.self) { ShotDetailView(shot: $0) }
             .task(id: machine.state == .connected) {
                 guard machine.state == .connected, let c = settings.machineClient else { return }
@@ -77,6 +78,39 @@ struct HomeView: View {
         syncing = true
         defer { syncing = false }
         await ShotSaver(context: context, settings: settings).syncHistory(from: client)
+    }
+
+    /// One line: a dot, the machine's name, its state and temperature. Tapping opens Brew.
+    private var statusStrip: some View {
+        let online = machine.state == .connected
+        var parts: [String] = []
+        if online, let s = machine.status {
+            if PreheatState.isPreheating(lastSent: settings.lastPreheatSent, temperature: s.sensors.t) {
+                parts.append("Preheating")
+            } else {
+                parts.append(MachinePhase.label(for: s.state ?? "idle").capitalized)
+            }
+            if let t = s.sensors.t { parts.append(String(format: "%.0f °C", t)) }
+        } else {
+            parts.append(machineText)
+        }
+        let shape = Capsule()
+        return Button(action: openBrew) {
+            HStack(spacing: 2 * Theme.unit) {
+                Circle().fill(online ? Theme.accent : Theme.textTertiary).frame(width: 2 * Theme.unit, height: 2 * Theme.unit)
+                Text(settings.machineName ?? "Meticulous").themeText(.value, color: Theme.textPrimary).lineLimit(1)
+                Text(parts.joined(separator: " · ")).themeText(.value).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").themeText(.caption)
+            }
+            .padding(.horizontal, 3 * Theme.unit)
+            .frame(minHeight: 10 * Theme.unit)
+            .background(Theme.card.opacity(0.5), in: shape)
+            .overlay(shape.strokeBorder(Theme.border, lineWidth: 1))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Machine, \(settings.machineName ?? "Meticulous"), \(parts.joined(separator: ", ")). Open Brew")
     }
 
     private var machineText: String {

@@ -9,6 +9,7 @@ struct SettingsView: View {
     @Environment(ProStore.self) private var store
     @Environment(CoachModel.self) private var coach
     @State private var showPaywall = false
+    @Environment(\.dismiss) private var dismissSettings
 
     var body: some View {
         @Bindable var settings = settings
@@ -116,6 +117,7 @@ struct SettingsView: View {
                 }
             }.themeList()
             .navigationTitle("Settings")
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismissSettings() } } }
             .sheet(isPresented: $showPaywall) { PaywallView() }
         }
     }
