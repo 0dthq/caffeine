@@ -47,7 +47,7 @@ struct BeansView: View {
                 .onDelete { idx in
                     for i in idx { context.delete(beans[i]) }
                     try? context.save()
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
             }.themeList()
             .overlay {
                 if beans.isEmpty {
@@ -129,7 +129,7 @@ struct BeanEditView: View {
                     Text("Usual grind for this bag")
                 } footer: {
                     Text("New shots start with these when this bag is in use.")
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
             }.themeList()
             .navigationTitle(bean == nil ? "New beans" : "Edit beans")
             .toolbar {

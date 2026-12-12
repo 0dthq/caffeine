@@ -24,7 +24,7 @@ struct SettingsView: View {
                     Text("Appearance")
                 } footer: {
                     Text("Dark is the default. System follows the phone's setting.")
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
                 Section {
                     if let name = settings.machineName, settings.machineSerial != nil {
                         LabeledContent(name, value: settings.machineAddress)
@@ -69,21 +69,21 @@ struct SettingsView: View {
                     Text("Meticulous machine")
                 } footer: {
                     Text("Caffeine finds the machine on your Wi-Fi by itself. The phone talks to it directly. Caffeine works with Meticulous machines and isn't made by Meticulous.")
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
 
                 Section {
                     NavigationLink("Machine settings") { MachineSettingsView() }
                     NavigationLink("Preheat reminders") { PreheatRemindersView() }
                 } header: {
                     Text("Meticulous controls")
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
 
                 Section("Scale") {
                     NavigationLink("Bluetooth scale") { ScalePickerView() }
                     Stepper(value: $settings.defaultDose, in: 5...30, step: 0.5) {
                         LabeledContent("Usual dose", value: String(format: "%.1f g", settings.defaultDose))
                     }
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
 
                 Section {
                     if !ProStore.everythingFree {
@@ -108,13 +108,13 @@ struct SettingsView: View {
                     } else if let q = coach.quota, !q.pro {
                         Text("\(q.freeLeft) of \(q.freePerMonth) free analyses left this month.")
                     }
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
 
                 Section("About") {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                     Text("Your shots, beans and profiles stay on this phone. \(ProStore.launchCheckText) When you use a coach feature, or have Analyze every new shot on, it sends to the service and its AI provider: the shot (readings, name, rating, taste, dose, grind, notes, bag and the profile it ran), up to five earlier shots when you ask what to change next, the two shots you compare, a profile you ask it to name, or the words your phone read from a bag label. Photos never leave the phone. The service doesn't store what it receives.")
                         .font(.footnote).foregroundStyle(Theme.textSecondary)
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
             }.themeList()
             .navigationTitle("Settings")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismissSettings() } } }
@@ -137,7 +137,7 @@ struct PaywallView: View {
                     feature("Works with your Meticulous, Decent Scale or Bookoo", "cup.and.saucer")
                 } footer: {
                     Text("Free: 5 analyses a month. Pro has a fair-use limit per day.")
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
                 Section {
                     if store.products.isEmpty {
                         Text("Loading…").foregroundStyle(Theme.textSecondary)
@@ -162,14 +162,14 @@ struct PaywallView: View {
                     if let err = store.lastError { Text(err).foregroundStyle(Theme.critical) }
                 } footer: {
                     Text("Renews automatically until you cancel in your Apple account settings at least a day before the period ends.")
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
                 Section {
                     Button("Restore purchases") { Task { await store.restore() } }
                     Link("Terms of Use", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
                     if let s = Bundle.main.object(forInfoDictionaryKey: "CaffeinePrivacyURL") as? String, let url = URL(string: s), !s.isEmpty {
                         Link("Privacy Policy", destination: url)
                     }
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
             }.themeList()
             .navigationTitle("Caffeine Pro")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }

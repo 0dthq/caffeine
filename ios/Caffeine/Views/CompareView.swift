@@ -28,7 +28,7 @@ struct CompareView: View {
                     .font(.callout.monospacedDigit())
                 } header: {
                     Text("\(a.name) (A) and \(b.name) (B)")
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
                 Section {
                     if let report {
                         ShotAnalysisView.sections(report)
@@ -41,7 +41,7 @@ struct CompareView: View {
                     Text("Coach")
                 } footer: {
                     Text("Comparing sends both shots in full (readings, notes, rating, taste, dose, grind, bag and profile) to Caffeine's coach service and its AI provider.\(ProStore.proLabel) The service doesn't store them.")
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
             }.themeList()
             .navigationTitle("Compare")
             .navigationBarTitleDisplayMode(.inline)

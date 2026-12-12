@@ -24,7 +24,7 @@ struct BeanScanView: View {
                     if let message { Text(message).foregroundStyle(Theme.textSecondary) }
                 } footer: {
                     Text("Your phone reads the words on the label. Only those words are sent to Caffeine's coach service and its AI provider to fill in the form.\(ProStore.proLabel) The photo stays on your phone.")
-                }
+                }.listRowBackground(Theme.card.opacity(0.5))
             }.themeList()
             .navigationTitle("Scan a bag")
             .navigationBarTitleDisplayMode(.inline)

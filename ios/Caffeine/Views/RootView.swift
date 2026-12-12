@@ -20,15 +20,15 @@ struct RootView: View {
         @Bindable var coach = coach
         TabView(selection: $tab) {
             HomeView(openBrew: { tab = .brew })
-                .tabItem { Label("Home", systemImage: "house") }.tag(AppTab.home)
+                .tabItem { AppTab.home.label }.tag(AppTab.home)
             BrewView(justFinished: $justFinished)
-                .tabItem { Label("Brew", systemImage: "cup.and.saucer") }.tag(AppTab.brew)
+                .tabItem { AppTab.brew.label }.tag(AppTab.brew)
             BeansView()
-                .tabItem { Label("Beans", systemImage: "leaf") }.tag(AppTab.beans)
+                .tabItem { AppTab.beans.label }.tag(AppTab.beans)
             HistoryView()
-                .tabItem { Label("Shots", systemImage: "list.bullet") }.tag(AppTab.shots)
+                .tabItem { AppTab.shots.label }.tag(AppTab.shots)
             ProfilesView()
-                .tabItem { Label("Profiles", systemImage: "slider.horizontal.3") }.tag(AppTab.profiles)
+                .tabItem { AppTab.profiles.label }.tag(AppTab.profiles)
         }
         .sheet(isPresented: $coach.needsPro) { PaywallView() }
         .onChange(of: notifications.preheatRequested) { _, asked in
@@ -106,4 +106,17 @@ struct RootView: View {
     }
 }
 
-enum AppTab: Hashable { case home, brew, beans, shots, profiles }
+/// The tabs, in the order of the tab bar. Settings is not a tab: it opens from the gear on each of them.
+enum AppTab: String, CaseIterable, Hashable {
+    case home = "Home", brew = "Brew", beans = "Beans", shots = "Shots", profiles = "Profiles"
+    var icon: String {
+        switch self {
+        case .home: return "house"
+        case .brew: return "cup.and.saucer"
+        case .beans: return "leaf"
+        case .shots: return "list.bullet"
+        case .profiles: return "slider.horizontal.3"
+        }
+    }
+    var label: Label<Text, Image> { Label(rawValue, systemImage: icon) }
+}

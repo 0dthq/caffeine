@@ -46,10 +46,8 @@ struct BrewView: View {
         switch machine.state {
         case .connected:
             if let s = machine.status {
-                header(for: s)
-                metrics(for: s)
-                if !machine.liveSamples.isEmpty { ShotChart(samples: machine.liveSamples).themeCard() }
-                controls(for: s)
+                BrewDashboard(status: s, profiles: profiles, samples: machine.liveSamples, busy: busyAction != nil, message: actionMessage,
+                              onAction: { action in Task { await run(action) } }, onLoad: { id in Task { await load(id) } })
             } else {
                 notice("Connected. Waiting for the machine…", icon: "antenna.radiowaves.left.and.right")
             }
@@ -72,114 +70,6 @@ struct BrewView: View {
         Label(text, systemImage: icon)
             .themeText(.value)
             .themeCard()
-    }
-
-    /// The state and the loaded profile: one profile picker, here at the top.
-    private func header(for s: MachineStatus) -> some View {
-        VStack(alignment: .leading, spacing: 3 * Theme.unit) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: Theme.unit) {
-                    Text("Meticulous").themeText(.label)
-                    Text(MachinePhase.label(for: s.state ?? "idle"))
-                        .themeText(.title)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-                Spacer(minLength: 2 * Theme.unit)
-                ThemePill(text: s.extracting ? "Brewing" : "Live", tone: .live, oneLine: true)
-            }
-            profileRow(for: s)
-        }
-        .themeHero(live: s.extracting ? .charging : .none)
-    }
-
-    @ViewBuilder private func profileRow(for s: MachineStatus) -> some View {
-        let loaded = s.loadedProfile ?? ""
-        if profiles.isEmpty || s.extracting {
-            if !loaded.isEmpty {
-                Text(loaded).themeText(.value).lineLimit(2)
-            }
-        } else {
-            Menu {
-                ForEach(profiles) { p in
-                    Button { Task { await load(p.id) } } label: {
-                        if p.id == loadedID(s) { Label(p.name, systemImage: "checkmark") } else { Text(p.name) }
-                    }
-                }
-            } label: {
-                HStack(spacing: 2 * Theme.unit) {
-                    Text(loaded.isEmpty ? "Choose a profile" : loaded)
-                        .themeText(.value, color: Theme.textPrimary)
-                        .lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down").themeText(.caption)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 3 * Theme.unit)
-                .frame(minHeight: 11 * Theme.unit)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radiusInner, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: Theme.radiusInner, style: .continuous).strokeBorder(Theme.borderStrong, lineWidth: 1))
-            }
-            .disabled(busyAction != nil)
-            .accessibilityLabel("Profile, \(loaded.isEmpty ? "none" : loaded)")
-        }
-    }
-
-    private func metrics(for s: MachineStatus) -> some View {
-        VStack(spacing: 2 * Theme.unit) {
-            ThemeMetricTile(label: "Weight", value: format(s.sensors.w), unit: "g", large: true)
-            // Four equal tiles: the values are monospaced and shrink a little before they would wrap, so they fit an iPhone SE.
-            HStack(spacing: 2 * Theme.unit) {
-                ThemeMetricTile(label: "bar", value: format(s.sensors.p))
-                ThemeMetricTile(label: "ml/s", value: format(s.sensors.f))
-                ThemeMetricTile(label: "g/s", value: format(s.sensors.g))
-                ThemeMetricTile(label: "°C", value: format(s.sensors.t))
-            }
-        }
-    }
-
-    private func format(_ value: Double?) -> String { value.map { String(format: "%.1f", $0) } ?? "–" }
-
-    /// Start (or Stop), then a grid of the other buttons the web's Live page has.
-    @ViewBuilder private func controls(for s: MachineStatus) -> some View {
-        // The web gates on the machine's own flag: right after a profile load the state is "brewing" but nothing is extracting yet.
-        VStack(spacing: 3 * Theme.unit) {
-            if s.extracting {
-                primary("Stop", "stop", "stop.fill", destructive: true)
-                controlGrid([("Continue", "continue", "forward.fill", false)])
-            } else {
-                primary("Start", "start", "play.fill")
-                controlGrid([
-                    ("Tare", "tare", "scalemass", false),
-                    ("Preheat", "preheat", "flame", false),
-                    ("Purge", "purge", "drop", false),
-                    ("Raise", "home", "arrow.up.to.line", false),
-                    ("Reset", "reset", "arrow.counterclockwise", true),
-                    ("Exit", "abort", "xmark.circle", true),
-                ])
-            }
-            if let actionMessage { Text(actionMessage).themeText(.subline) }
-            Text("Shots are saved on this phone when they finish.").themeText(.subline)
-        }
-    }
-
-    private func controlGrid(_ items: [(String, String, String, Bool)]) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2 * Theme.unit), count: 3), spacing: 2 * Theme.unit) {
-            ForEach(items, id: \.1) { title, action, icon, destructive in
-                Button { Task { await run(action) } } label: { Label(title, systemImage: icon) }
-                    .buttonStyle(ThemeControlButtonStyle(destructive: destructive))
-                    .disabled(busyAction != nil)
-            }
-        }
-    }
-
-    private func primary(_ title: String, _ action: String, _ icon: String, destructive: Bool = false) -> some View {
-        Button { Task { await run(action) } } label: { Label(title, systemImage: icon) }
-            .buttonStyle(ThemePrimaryButtonStyle(destructive: destructive))
-            .disabled(busyAction != nil)
-    }
-
-    private func loadedID(_ s: MachineStatus) -> String? {
-        profiles.first { $0.name.caseInsensitiveCompare(s.loadedProfile ?? "") == .orderedSame }?.id
     }
 
     private func run(_ action: String) async {

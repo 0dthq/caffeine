@@ -1,0 +1,156 @@
+import SwiftUI
+import UIKit
+import XCTest
+import CaffeineKit
+@testable import Caffeine
+
+/// Renders the Brew dashboard and the Home strip in dark at an iPhone SE width (375 pt) and a Pro Max width (440 pt), writes the PNGs
+/// (to $RENDER_OUT when set: CI uploads that folder), and checks the things that went wrong on a phone: labels that would wrap,
+/// the Stop button's colour, and the tab order. The system TabView and navigation bar cannot be drawn by ImageRenderer, so the tab
+/// order is asserted on `AppTab` instead.
+@MainActor
+final class LayoutRenderTests: XCTestCase {
+    private let widths: [CGFloat] = [375, 440]
+
+    override func setUp() { Theme.registerFonts() }
+
+    private var outDir: URL {
+        let base = ProcessInfo.processInfo.environment["RENDER_OUT"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.temporaryDirectory.appendingPathComponent("renders")
+        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        return base
+    }
+
+    @discardableResult
+    private func render<V: View>(_ name: String, width: CGFloat, scale: CGFloat = 2, page: Bool = true, @ViewBuilder _ content: () -> V) -> UIImage {
+        let body = content()
+            .padding(page ? 4 * Theme.unit : 0)
+            .frame(width: width)
+            .background { if page { ThemePageBackground() } }
+            .environment(\.colorScheme, .dark)
+            .environment(\.dynamicTypeSize, .large)
+        let r = ImageRenderer(content: body)
+        r.scale = scale
+        r.proposedSize = ProposedViewSize(width: width, height: nil)
+        let image = r.uiImage ?? UIImage()
+        if let data = image.pngData() { try? data.write(to: outDir.appendingPathComponent("\(name)-\(Int(width)).png")) }
+        return image
+    }
+
+    private func status(extracting: Bool, weight: Double) -> MachineStatus {
+        MachineStatus(state: extracting ? "extracting" : "idle", extracting: extracting, loadedProfile: "Damian's LRv2",
+                      sensors: .init(p: extracting ? 7.4 : 0.3, f: 1.9, w: weight, t: 25.4, g: 1.8))
+    }
+
+    private let profiles = [ProfileSummary(id: "a", name: "Damian's LRv2"), ProfileSummary(id: "b", name: "Mock Lungo")]
+
+    private func dashboard(_ s: MachineStatus) -> some View {
+        BrewDashboard(status: s, profiles: profiles, samples: s.extracting ? (0..<30).map { ShotSample(t: Double($0) * 0.5, w: Double($0), f: 2, p: 6, temp: 92) } : [],
+                      busy: false, message: nil, onAction: { _ in }, onLoad: { _ in })
+    }
+
+    /// The width a one-line `Text` needs at a size, in points.
+    private func naturalWidth(_ text: String, _ font: Font) -> CGFloat {
+        let r = ImageRenderer(content: Text(text).font(font).fixedSize())
+        r.scale = 1
+        return r.uiImage?.size.width ?? .infinity
+    }
+
+    // MARK: Renders
+
+    func testBrewRendersIdleAndExtractingAtBothWidths() {
+        for w in widths {
+            let idle = render("brew-idle", width: w) { dashboard(status(extracting: false, weight: -241.1)) }
+            let busy = render("brew-extracting", width: w) { dashboard(status(extracting: true, weight: 36.2)) }
+            let big = render("brew-weight-4-digits", width: w) { dashboard(status(extracting: false, weight: -1234.5)) }
+            for image in [idle, busy, big] {
+                XCTAssertEqual(image.size.width, w, accuracy: 1, "rendered at the phone's width")
+                XCTAssertGreaterThan(image.size.height, 300)
+            }
+        }
+    }
+
+    func testHomeStripRendersOnOneLine() {
+        for w in widths {
+            for (name, detail) in [("Meticulous", "Idle · 25 °C"), ("MeticulousMediumCoffeeCanister", "Preheating · 92 °C")] {
+                let image = render("home-strip-\(name.count)", width: w) { HomeStatusStrip(name: name, online: true, detail: detail) }
+                // One line: the strip is its minimum height (10 units) plus the page padding, never two lines tall.
+                XCTAssertLessThanOrEqual(image.size.height, 10 * Theme.unit + 8 * Theme.unit + 1, "\(name) at \(w)")
+            }
+        }
+    }
+
+    func testControlRowsRenderAtBothWidths() {
+        for w in widths {
+            render("controls-idle", width: w) {
+                VStack(spacing: 8) {
+                    Button { } label: { Label("Start", systemImage: "play.fill") }.buttonStyle(ThemePrimaryButtonStyle())
+                    Button { } label: { Label("Stop", systemImage: "stop.fill") }.buttonStyle(ThemePrimaryButtonStyle(destructive: true))
+                }
+            }
+        }
+    }
+
+    // MARK: Labels never wrap
+
+    func testControlLabelsFitOneLineWithoutShrinking() {
+        let font = Theme.sans(ThemeTokens.typeValue, .medium)
+        for w in widths {
+            // Page padding 16 each side, two 8 pt gaps, three columns, 4 pt padding inside a button.
+            let cell = (w - 2 * 4 * Theme.unit - 2 * 2 * Theme.unit) / 3 - 2 * Theme.unit
+            for c in BrewDashboard.controls(for: status(extracting: false, weight: 0)) + BrewDashboard.controls(for: status(extracting: true, weight: 0)) {
+                XCTAssertLessThanOrEqual(naturalWidth(c.title, font), cell, "\(c.title) at \(w)")
+            }
+        }
+    }
+
+    func testMetricValuesNeedLittleOrNoShrinking() {
+        let small = Theme.mono(ThemeTokens.typeTitle, .semibold)
+        let big = Theme.mono(ThemeTokens.typeHero, .semibold)
+        for w in widths {
+            let tile = (w - 2 * 4 * Theme.unit - 3 * 2 * Theme.unit) / 4 - 2 * 3 * Theme.unit
+            for v in ["-99.9", "92.5", "100.0"] {
+                XCTAssertGreaterThanOrEqual(tile / naturalWidth(v, small), 0.6, "\(v) at \(w)")
+            }
+            let wide = w - 2 * 4 * Theme.unit - 2 * 3 * Theme.unit - 30
+            XCTAssertGreaterThanOrEqual(wide / naturalWidth("-1234.5", big), 0.9, "weight at \(w)")
+        }
+    }
+
+    // MARK: Colours and order
+
+    func testExtractingShowsStopInTheCriticalColourAndIdleShowsStart() throws {
+        let stop = BrewDashboard.primary(for: status(extracting: true, weight: 1))
+        XCTAssertEqual(stop, .init(title: "Stop", action: "stop", icon: "stop.fill", destructive: true))
+        let start = BrewDashboard.primary(for: status(extracting: false, weight: 1))
+        XCTAssertEqual(start.title, "Start")
+        XCTAssertFalse(start.destructive)
+        XCTAssertEqual(BrewDashboard.controls(for: status(extracting: true, weight: 1)).map(\.title), ["Continue"])
+        XCTAssertEqual(BrewDashboard.controls(for: status(extracting: false, weight: 1)).filter(\.destructive).map(\.title), ["Reset", "Exit"])
+
+        // The rendered Stop button is filled with the critical colour (dark), Start with the accent button colour.
+        func fill(_ destructive: Bool) throws -> (Int, Int, Int) {
+            let image = render("primary-\(destructive ? "stop" : "start")", width: 300, scale: 1, page: false) {
+                Button { } label: { Label(destructive ? "Stop" : "Start", systemImage: "play") }.buttonStyle(ThemePrimaryButtonStyle(destructive: destructive))
+            }
+            return try pixel(image, x: 6, y: Int(image.size.height / 2))
+        }
+        func rgb(_ h: UInt32) -> (Int, Int, Int) { (Int(h >> 16) & 255, Int(h >> 8) & 255, Int(h) & 255) }
+        let s = try fill(true), a = try fill(false)
+        let c = rgb(ThemeTokens.critical.dark.hex), g = rgb(ThemeTokens.accentButton.dark.hex)
+        XCTAssertLessThan(abs(s.0 - c.0) + abs(s.1 - c.1) + abs(s.2 - c.2), 12, "Stop is critical: \(s) vs \(c)")
+        XCTAssertLessThan(abs(a.0 - g.0) + abs(a.1 - g.1) + abs(a.2 - g.2), 12, "Start is the accent button: \(a) vs \(g)")
+    }
+
+    private func pixel(_ image: UIImage, x: Int, y: Int) throws -> (Int, Int, Int) {
+        let cg = try XCTUnwrap(image.cgImage)
+        var px = [UInt8](repeating: 0, count: 4)
+        let ctx = try XCTUnwrap(CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.draw(cg, in: CGRect(x: -x, y: -(cg.height - 1 - y), width: cg.width, height: cg.height))
+        return (Int(px[0]), Int(px[1]), Int(px[2]))
+    }
+
+    func testTabOrderHasBeansThirdProfilesLastAndNoSettings() {
+        XCTAssertEqual(AppTab.allCases.map(\.rawValue), ["Home", "Brew", "Beans", "Shots", "Profiles"])
+    }
+}

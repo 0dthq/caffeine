@@ -183,11 +183,10 @@ enum Appearance: String, CaseIterable, Identifiable {
 }
 
 extension View {
-    /// A List or Form in the app's look: the page colour with its glow behind translucent card rows and strong-border hairlines.
+    /// A List or Form in the app's look: the page colour with its glow with border-coloured hairlines. Rows get `.listRowBackground(Theme.card.opacity(0.5))` where they are declared, because it does not apply from the List.
     func themeList() -> some View {
         scrollContentBackground(.hidden)
             .themePage()
-            .listRowBackground(Theme.card.opacity(0.5))
             .listRowSeparatorTint(Theme.border)
     }
 }

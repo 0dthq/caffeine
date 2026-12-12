@@ -21,7 +21,7 @@ struct HistoryView: View {
                         .onDelete { idx in
                             for i in idx { context.delete(shots[i]) }
                             try? context.save()
-                        }
+                        }.listRowBackground(Theme.card.opacity(0.5))
                     }.themeList()
                 }
             }
@@ -86,7 +86,7 @@ struct ShotDetailView: View {
                 if let d = shot.metrics.firstDrip { LabeledContent("First drip", value: String(format: "%.0f s", d)) }
                 LabeledContent("Readings", value: "\(shot.samples.count)")
                 if !shot.profileName.isEmpty { LabeledContent("Profile", value: shot.profileName) }
-            }
+            }.listRowBackground(Theme.card.opacity(0.5))
             Section("Your notes") {
                 TextField("Name", text: $shot.name)
                 Picker("Rating", selection: $shot.rating) {
@@ -138,7 +138,7 @@ struct ShotDetailView: View {
                     voice.clearText()
                 }
                 if let m = voice.message { Text(m).font(.footnote).foregroundStyle(Theme.textSecondary) }
-            }
+            }.listRowBackground(Theme.card.opacity(0.5))
             coachSection
             compareSection
         }.themeList()
@@ -170,7 +170,7 @@ struct ShotDetailView: View {
                 }
             } footer: {
                 Text("The coach compares the two shots side by side.\(ProStore.proLabel)")
-            }
+            }.listRowBackground(Theme.card.opacity(0.5))
             .sheet(item: $comparing) { CompareView(a: shot, b: $0) }
         }
     }
@@ -216,7 +216,7 @@ struct ShotDetailView: View {
             } else {
                 Text("Asking the coach sends this shot's readings and notes to Caffeine's coach service and its AI provider. The service doesn't store them.")
             }
-        }
+        }.listRowBackground(Theme.card.opacity(0.5))
     }
 
     static func markdown(_ s: String) -> AttributedString {
