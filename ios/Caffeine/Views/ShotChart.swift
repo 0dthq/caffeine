@@ -60,12 +60,13 @@ struct ShotChart: View {
     /// Seconds to start with a selection shown (tests and previews); nil starts with none.
     var initialSelection: Double? = nil
     @State private var window: Double = 0
-    @State private var selected: Double?
+    /// The last moment touched, kept after the finger lifts so the values can be read without covering the graph.
+    @State private var shown: Double?
     @State private var hidden: Set<ShotSeries> = []
 
     init(samples: [ShotSample], zoomable: Bool = false, height: CGFloat = 260, initialSelection: Double? = nil) {
         self.samples = samples; self.zoomable = zoomable; self.height = height; self.initialSelection = initialSelection
-        _selected = State(initialValue: initialSelection)
+        _shown = State(initialValue: initialSelection)
     }
 
     private struct Point: Identifiable {
@@ -121,7 +122,7 @@ struct ShotChart: View {
 
     /// The sample nearest the selected time.
     var selectedSample: ShotSample? {
-        guard let t = selected else { return nil }
+        guard let t = shown else { return nil }
         return samples.min { abs($0.t - t) < abs($1.t - t) }
     }
 
@@ -143,11 +144,13 @@ struct ShotChart: View {
             if let s = selectedSample {
                 ShotReadout(sample: s)
             } else {
-                Text(zoomable && window > 0 ? "Touch and hold, then drag, to read a moment" : "Touch and drag the graph to read a moment")
+                Text(zoomable && window > 0 ? "Touch and hold, then drag, to read a moment" : "Touch or drag the graph to read a moment")
                     .themeText(.subline).frame(maxWidth: .infinity, alignment: .center)
             }
         }
         .frame(height: 14 * Theme.unit)
+        .contentShape(Rectangle())
+        .onTapGesture { shown = nil }
     }
 
     private var legend: some View {
@@ -193,7 +196,17 @@ struct ShotChart: View {
                 }
             }
         }
-        .chartXSelection(value: $selected)
+        .chartOverlay { proxy in
+            GeometryReader { geo in
+                // A touch or drag anywhere on the plot reads that moment. (chartXSelection did not fire inside a List row.)
+                Rectangle().fill(Color.clear).contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+                        guard let frame = proxy.plotFrame else { return }
+                        let x = value.location.x - geo[frame].origin.x
+                        if let t: Double = proxy.value(atX: x) { shown = t }
+                    })
+            }
+        }
         .chartXAxisLabel("seconds · left: bar, ml/s · right: g")
         .chartLegend(.hidden)
         .chartYScale(domain: 0...Self.top)

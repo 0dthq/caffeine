@@ -42,8 +42,11 @@ struct BrewDashboard: View {
     var body: some View {
         VStack(spacing: 4 * Theme.unit) {
             header
-            if !samples.isEmpty { ShotChart(samples: samples, height: 300).themeCard() }
+            // While brewing, Stop sits right under the header so it never scrolls away below the graph.
+            if status.extracting { primaryButton }
+            if !samples.isEmpty { ShotChart(samples: samples, height: status.extracting ? 260 : 300).themeCard() }
             metrics
+            if !status.extracting { primaryButton }
             controlsView
         }
     }
@@ -120,12 +123,15 @@ struct BrewDashboard: View {
 
     // MARK: Controls
 
-    private var controlsView: some View {
+    private var primaryButton: some View {
         let primary = Self.primary(for: status)
-        return VStack(spacing: 3 * Theme.unit) {
-            Button { onAction(primary.action) } label: { Label(primary.title, systemImage: primary.icon) }
-                .buttonStyle(ThemePrimaryButtonStyle(destructive: primary.destructive))
-                .disabled(busy)
+        return Button { onAction(primary.action) } label: { Label(primary.title, systemImage: primary.icon) }
+            .buttonStyle(ThemePrimaryButtonStyle(destructive: primary.destructive))
+            .disabled(busy)
+    }
+
+    private var controlsView: some View {
+        VStack(spacing: 3 * Theme.unit) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2 * Theme.unit), count: 3), spacing: 2 * Theme.unit) {
                 ForEach(Self.controls(for: status), id: \.action) { c in
                     Button { onAction(c.action) } label: { Label(c.title, systemImage: c.icon) }
