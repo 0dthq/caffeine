@@ -75,27 +75,33 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    if store.isPro {
-                        LabeledContent("Caffeine Pro", value: "Active")
-                        if let until = store.proUntil {
-                            LabeledContent("Renews or ends", value: until.formatted(date: .abbreviated, time: .omitted))
+                    if !ProStore.everythingFree {
+                        if store.isPro {
+                            LabeledContent("Caffeine Pro", value: "Active")
+                            if let until = store.proUntil {
+                                LabeledContent("Renews or ends", value: until.formatted(date: .abbreviated, time: .omitted))
+                            }
+                        } else {
+                            Button("See Caffeine Pro") { showPaywall = true }
                         }
-                    } else {
-                        Button("See Caffeine Pro") { showPaywall = true }
                     }
                     Toggle("Analyze every new shot", isOn: $settings.autoAnalyze)
-                    Button("Restore purchases") { Task { await store.restore() } }
+                    if !ProStore.everythingFree {
+                        Button("Restore purchases") { Task { await store.restore() } }
+                    }
                 } header: {
                     Text("AI coach")
                 } footer: {
-                    if let q = coach.quota, !q.pro {
+                    if ProStore.everythingFree {
+                        Text("Everything in Caffeine is free for now.")
+                    } else if let q = coach.quota, !q.pro {
                         Text("\(q.freeLeft) of \(q.freePerMonth) free analyses left this month.")
                     }
                 }
 
                 Section("About") {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-                    Text("Your shots, beans and profiles stay on this phone. When the app opens it asks Caffeine's coach service for your plan and allowance, with Apple's signed purchase proof and no shot data. When you use a coach feature, or have Analyze every new shot on, it sends to the service and its AI provider: the shot (readings, name, rating, taste, dose, grind, notes, bag and the profile it ran), up to five earlier shots when you ask what to change next, the two shots you compare, a profile you ask it to name, or the words your phone read from a bag label. Photos never leave the phone. The service doesn't store what it receives.")
+                    Text("Your shots, beans and profiles stay on this phone. When the app opens it asks Caffeine's coach service to check the app with Apple's signed proof and sends no shot data. Everything is free for now. When you use a coach feature, or have Analyze every new shot on, it sends to the service and its AI provider: the shot (readings, name, rating, taste, dose, grind, notes, bag and the profile it ran), up to five earlier shots when you ask what to change next, the two shots you compare, a profile you ask it to name, or the words your phone read from a bag label. Photos never leave the phone. The service doesn't store what it receives.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }

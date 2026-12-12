@@ -23,7 +23,7 @@ struct BeanScanView: View {
                     if working { HStack { ProgressView(); Text("Reading the label…") } }
                     if let message { Text(message).foregroundStyle(.secondary) }
                 } footer: {
-                    Text("Your phone reads the words on the label. Only those words are sent to Caffeine's coach service and its AI provider to fill in the form (Caffeine Pro). The photo stays on your phone.")
+                    Text("Your phone reads the words on the label. Only those words are sent to Caffeine's coach service and its AI provider to fill in the form. The photo stays on your phone.")
                 }
             }
             .navigationTitle("Scan a bag")

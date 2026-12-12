@@ -164,7 +164,7 @@ struct ProfileImportView: View {
                                 .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         }
                     } footer: {
-                        Text("The coach reads the profile and proposes a short name (Caffeine Pro). The profile is sent to Caffeine's coach service and its AI provider.")
+                        Text("The coach reads the profile and proposes a short name. The profile is sent to Caffeine's coach service and its AI provider.")
                     }
                 }
                 if let error { Section { Text(error).foregroundStyle(.red) } }

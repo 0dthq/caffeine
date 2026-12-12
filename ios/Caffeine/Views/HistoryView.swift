@@ -168,7 +168,7 @@ struct ShotDetailView: View {
                     }
                 }
             } footer: {
-                Text("The coach compares the two shots side by side (Caffeine Pro).")
+                Text("The coach compares the two shots side by side.")
             }
             .sheet(item: $comparing) { CompareView(a: shot, b: $0) }
         }
@@ -208,7 +208,7 @@ struct ShotDetailView: View {
         } header: {
             Text("AI coach")
         } footer: {
-            if let q = coach.quota, !q.pro {
+            if !ProStore.everythingFree, let q = coach.quota, !q.pro {
                 Text("\(q.freeLeft) of \(q.freePerMonth) free analyses left this month. Caffeine Pro includes unlimited analysis and the coach.")
             } else if !coach.isAvailable {
                 Text("The coach isn't set up in this build.")
