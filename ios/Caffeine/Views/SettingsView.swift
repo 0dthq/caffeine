@@ -15,6 +15,16 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    ThemeSegmented(options: Appearance.allCases.map { .init(id: $0, label: $0.title) },
+                                   selection: $settings.appearance, accessibilityName: "Appearance", fillsWidth: true)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                } header: {
+                    Text("Appearance")
+                } footer: {
+                    Text("Dark is the default. System follows the phone's setting.")
+                }
+                Section {
                     if let name = settings.machineName, settings.machineSerial != nil {
                         LabeledContent(name, value: settings.machineAddress)
                     }
@@ -37,7 +47,7 @@ struct SettingsView: View {
                         }
                     }
                     if let message = finder.message, !finder.isSearching {
-                        Text(message).font(.footnote).foregroundStyle(.secondary)
+                        Text(message).font(.footnote).foregroundStyle(Theme.textSecondary)
                     }
                     TextField("Or type its IP address", text: Binding(
                         get: { settings.machineAddress },
@@ -102,9 +112,9 @@ struct SettingsView: View {
                 Section("About") {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                     Text("Your shots, beans and profiles stay on this phone. \(ProStore.launchCheckText) When you use a coach feature, or have Analyze every new shot on, it sends to the service and its AI provider: the shot (readings, name, rating, taste, dose, grind, notes, bag and the profile it ran), up to five earlier shots when you ask what to change next, the two shots you compare, a profile you ask it to name, or the words your phone read from a bag label. Photos never leave the phone. The service doesn't store what it receives.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
                 }
-            }
+            }.themeList()
             .navigationTitle("Settings")
             .sheet(isPresented: $showPaywall) { PaywallView() }
         }
@@ -128,7 +138,7 @@ struct PaywallView: View {
                 }
                 Section {
                     if store.products.isEmpty {
-                        Text("Loading…").foregroundStyle(.secondary)
+                        Text("Loading…").foregroundStyle(Theme.textSecondary)
                     }
                     ForEach(store.products, id: \.id) { product in
                         Button {
@@ -147,7 +157,7 @@ struct PaywallView: View {
                         }
                         .disabled(store.purchasing)
                     }
-                    if let err = store.lastError { Text(err).foregroundStyle(.red) }
+                    if let err = store.lastError { Text(err).foregroundStyle(Theme.critical) }
                 } footer: {
                     Text("Renews automatically until you cancel in your Apple account settings at least a day before the period ends.")
                 }
@@ -158,7 +168,7 @@ struct PaywallView: View {
                         Link("Privacy Policy", destination: url)
                     }
                 }
-            }
+            }.themeList()
             .navigationTitle("Caffeine Pro")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .task { if store.products.isEmpty { await store.load() } }

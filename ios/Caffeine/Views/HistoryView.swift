@@ -22,7 +22,7 @@ struct HistoryView: View {
                             for i in idx { context.delete(shots[i]) }
                             try? context.save()
                         }
-                    }
+                    }.themeList()
                 }
             }
             .navigationTitle("Shots")
@@ -43,7 +43,7 @@ struct ShotRow: View {
             HStack {
                 Text(shot.name).font(.headline)
                 Spacer()
-                if let r = shot.rating { Text(String(repeating: "★", count: r)).foregroundStyle(.orange) }
+                if let r = shot.rating { Text(String(repeating: "★", count: r)).foregroundStyle(Theme.estimate) }
             }
             HStack(spacing: 12) {
                 Text(shot.startedAt, format: .dateTime.month().day().hour().minute())
@@ -52,7 +52,7 @@ struct ShotRow: View {
                 Text(shot.source.displayName)
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Theme.textSecondary)
             Sparkline(samples: shot.samples).frame(height: 22)
         }
     }
@@ -129,18 +129,18 @@ struct ShotDetailView: View {
                             Task { await voice.start() }
                         }
                     }
-                    if voice.listening { Text(voice.text).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
+                    if voice.listening { Text(voice.text).font(.footnote).foregroundStyle(Theme.textSecondary).lineLimit(2) }
                 }
                 EmptyView().onChange(of: voice.listening) { was, now in
                     guard was, !now, !voice.text.isEmpty else { return }
                     shot.note += (shot.note.isEmpty ? "" : " ") + voice.text
                     voice.clearText()
                 }
-                if let m = voice.message { Text(m).font(.footnote).foregroundStyle(.secondary) }
+                if let m = voice.message { Text(m).font(.footnote).foregroundStyle(Theme.textSecondary) }
             }
             coachSection
             compareSection
-        }
+        }.themeList()
         .navigationTitle(shot.name)
         .navigationBarTitleDisplayMode(.inline)
         .alert("Coach", isPresented: Binding(get: { coach.message != nil }, set: { if !$0 { coach.message = nil } })) {
@@ -185,8 +185,8 @@ struct ShotDetailView: View {
             if let change = shot.suggestionChange {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Next shot: \(change)").font(.headline)
-                    if let why = shot.suggestionRationale { Text(why).foregroundStyle(.secondary) }
-                    if let c = shot.suggestionConfidence, !c.isEmpty { Text("Confidence: \(c)").font(.caption).foregroundStyle(.secondary) }
+                    if let why = shot.suggestionRationale { Text(why).foregroundStyle(Theme.textSecondary) }
+                    if let c = shot.suggestionConfidence, !c.isEmpty { Text("Confidence: \(c)").font(.caption).foregroundStyle(Theme.textSecondary) }
                     if let k = shot.suggestionVarKey, let after = shot.suggestionAfter {
                         if let before = shot.suggestionBefore {
                             Text("\(k): \(before.formatted()) → \(after.formatted())").font(.callout.monospacedDigit())

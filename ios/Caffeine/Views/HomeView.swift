@@ -19,14 +19,14 @@ struct HomeView: View {
                 Section {
                     LabeledContent("Machine") {
                         Label(machineText, systemImage: machine.state == .connected ? "checkmark.circle.fill" : "circle.dashed")
-                            .foregroundStyle(machine.state == .connected ? .green : .secondary)
+                            .foregroundStyle(machine.state == .connected ? Theme.accent : Theme.textSecondary)
                     }
                     if let name = settings.machineName { LabeledContent("Name", value: name) }
                     if !settings.machineAddress.isEmpty { LabeledContent("Address", value: settings.machineAddress) }
                     LabeledContent("Profiles", value: profileCount.map(String.init) ?? "–")
                     LabeledContent("Shots on this phone", value: "\(shots.count)")
                     LabeledContent("Last sync") {
-                        if let d = settings.lastHistorySync { Text(d, style: .relative).foregroundStyle(.secondary) + Text(" ago").foregroundStyle(.secondary) } else { Text("Never").foregroundStyle(.secondary) }
+                        if let d = settings.lastHistorySync { Text(d, style: .relative).foregroundStyle(Theme.textSecondary) + Text(" ago").foregroundStyle(Theme.textSecondary) } else { Text("Never").foregroundStyle(Theme.textSecondary) }
                     }
                     Button { Task { await syncNow() } } label: {
                         if syncing { ProgressView() } else { Label("Sync shots from the machine", systemImage: "arrow.triangle.2.circlepath") }
@@ -42,27 +42,27 @@ struct HomeView: View {
                         if let w = s.sensors.w { LabeledContent("Weight", value: String(format: "%.1f g", w)) }
                         if let p = s.loadedProfile, !p.isEmpty { LabeledContent("Profile", value: p) }
                         if PreheatState.isPreheating(lastSent: settings.lastPreheatSent, temperature: s.sensors.t) {
-                            Label("Preheating", systemImage: "flame.fill").foregroundStyle(.orange)
+                            Label("Preheating", systemImage: "flame.fill").foregroundStyle(Theme.estimate)
                         }
                         LabeledContent("Next preheat reminder") {
-                            if let d = notifications.nextPreheat() { Text(d, format: .dateTime.weekday(.abbreviated).hour().minute()).foregroundStyle(.secondary) } else { Text("None").foregroundStyle(.secondary) }
+                            if let d = notifications.nextPreheat() { Text(d, format: .dateTime.weekday(.abbreviated).hour().minute()).foregroundStyle(Theme.textSecondary) } else { Text("None").foregroundStyle(Theme.textSecondary) }
                         }
                         HStack {
                             quick("Preheat", "preheat", "flame")
                             quick("Tare", "tare", "scalemass")
                         }
-                        if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
+                        if let message { Text(message).font(.footnote).foregroundStyle(Theme.textSecondary) }
                     }
                 }
                 Section("Recent shots") {
                     if shots.isEmpty {
-                        Text("No shots yet.").foregroundStyle(.secondary)
+                        Text("No shots yet.").foregroundStyle(Theme.textSecondary)
                     }
                     ForEach(shots.prefix(3)) { shot in
                         NavigationLink(value: shot) { ShotRow(shot: shot) }
                     }
                 }
-            }
+            }.themeList()
             .navigationTitle("Home")
             .navigationDestination(for: ShotRecord.self) { ShotDetailView(shot: $0) }
             .task(id: machine.state == .connected) {

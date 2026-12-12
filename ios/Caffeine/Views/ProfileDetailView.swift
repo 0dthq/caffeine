@@ -69,14 +69,14 @@ struct ProfileDetailView: View {
                 } footer: {
                     if dirty { Text("Save your changes before loading.") }
                 }
-                if let error { Section { Text(error).foregroundStyle(.red) } }
-                if saved && !dirty { Section { Label("Saved on the machine.", systemImage: "checkmark.circle").foregroundStyle(.green) } }
+                if let error { Section { Text(error).foregroundStyle(Theme.critical) } }
+                if saved && !dirty { Section { Label("Saved on the machine.", systemImage: "checkmark.circle").foregroundStyle(Theme.accent) } }
             } else if let error {
-                Section { Text(error).foregroundStyle(.red) }
+                Section { Text(error).foregroundStyle(Theme.critical) }
             } else {
                 ProgressView()
             }
-        }
+        }.themeList()
         .navigationTitle(summary.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -110,7 +110,7 @@ struct ProfileDetailView: View {
                 .keyboardType(.numbersAndPunctuation)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 90)
-            if !unit.isEmpty { Text(unit).foregroundStyle(.secondary) }
+            if !unit.isEmpty { Text(unit).foregroundStyle(Theme.textSecondary) }
         }
     }
 
@@ -160,7 +160,7 @@ struct ProfileJSONView: View {
                     .font(.system(.footnote, design: .monospaced))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                if let error { Text(error).foregroundStyle(.red).padding(.horizontal) }
+                if let error { Text(error).foregroundStyle(Theme.critical).padding(.horizontal) }
             }
             .navigationTitle("Raw JSON")
             .navigationBarTitleDisplayMode(.inline)

@@ -79,7 +79,7 @@ struct MetricsRow: View {
     private func metric(_ label: String, _ value: String) -> some View {
         VStack {
             Text(value).font(.headline.monospacedDigit())
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.caption).foregroundStyle(Theme.textSecondary)
         }
         .frame(maxWidth: .infinity)
     }

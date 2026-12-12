@@ -17,11 +17,11 @@ struct BeansView: View {
                     Button { editing = bean } label: {
                         HStack {
                             VStack(alignment: .leading) {
-                                Text(bean.name).font(.headline).foregroundStyle(bean.isArchived ? .secondary : .primary)
+                                Text(bean.name).font(.headline).foregroundStyle(bean.isArchived ? Theme.textSecondary : Theme.textPrimary)
                                 Text([bean.roaster, bean.origin].filter { !$0.isEmpty }.joined(separator: " · "))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.caption).foregroundStyle(Theme.textSecondary)
                                 if let d = bean.daysOffRoast {
-                                    Text("\(d) days off roast").font(.caption).foregroundStyle(.secondary)
+                                    Text("\(d) days off roast").font(.caption).foregroundStyle(Theme.textSecondary)
                                 }
                             }
                             Spacer()
@@ -31,9 +31,9 @@ struct BeansView: View {
                     .foregroundStyle(.primary)
                     .swipeActions(edge: .leading) {
                         if bean.isActive {
-                            Button("Stop using") { bean.isActive = false; try? context.save() }.tint(.orange)
+                            Button("Stop using") { bean.isActive = false; try? context.save() }.tint(Theme.estimateFill)
                         } else {
-                            Button("Use") { makeActive(bean) }.tint(.green)
+                            Button("Use") { makeActive(bean) }.tint(Theme.accentFill)
                         }
                     }
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -41,14 +41,14 @@ struct BeansView: View {
                             bean.isArchived.toggle()
                             if bean.isArchived { bean.isActive = false }
                             try? context.save()
-                        }.tint(.gray)
+                        }.tint(Theme.borderStrong)
                     }
                 }
                 .onDelete { idx in
                     for i in idx { context.delete(beans[i]) }
                     try? context.save()
                 }
-            }
+            }.themeList()
             .overlay {
                 if beans.isEmpty {
                     ContentUnavailableView("No beans yet", systemImage: "leaf",
@@ -129,7 +129,7 @@ struct BeanEditView: View {
                 } footer: {
                     Text("New shots start with these when this bag is in use.")
                 }
-            }
+            }.themeList()
             .navigationTitle(bean == nil ? "New beans" : "Edit beans")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

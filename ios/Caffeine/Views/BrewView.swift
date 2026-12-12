@@ -2,6 +2,8 @@ import SwiftUI
 import SwiftData
 import CaffeineKit
 
+/// The machine dashboard, laid out like the web's Live page and Rivolt's Now tab: a header with the state and the profile,
+/// metric tiles, one primary action and a grid of controls.
 struct BrewView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(MachineConnection.self) private var machine
@@ -18,15 +20,19 @@ struct BrewView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                machineSection
-                scaleSection
-                if let shot = justFinished {
-                    Section("Last shot") {
-                        NavigationLink(value: shot) { ShotRow(shot: shot) }
+            ScrollView {
+                VStack(spacing: 4 * Theme.unit) {
+                    machineSection
+                    scaleSection
+                    if let shot = justFinished {
+                        ThemeSection(title: "Last shot") {
+                            NavigationLink(value: shot) { ShotRow(shot: shot) }.buttonStyle(.plain)
+                        }
                     }
                 }
+                .padding(4 * Theme.unit)
             }
+            .themePage()
             .navigationTitle("Brew")
             .task(id: machine.state == .connected) {
                 if machine.state == .connected, let c = settings.machineClient { profiles = (try? await c.profiles()) ?? [] }
@@ -36,85 +42,143 @@ struct BrewView: View {
     }
 
     @ViewBuilder private var machineSection: some View {
-        Section {
-            switch machine.state {
-            case .idle:
-                if finder.isSearching {
-                    Label("Looking for your machine on this Wi-Fi…", systemImage: "magnifyingglass")
-                } else if settings.machineURL == nil {
-                    Text(finder.message ?? "Find your Meticulous machine in Settings.")
-                } else {
-                    Text("Not connected")
-                }
-            case .connecting:
-                Label("Connecting to \(settings.machineAddress)…", systemImage: "antenna.radiowaves.left.and.right")
-            case let .failed(reason):
-                Label(reason, systemImage: "exclamationmark.triangle")
-            case .connected:
-                if let s = machine.status {
-                    LabeledContent("State", value: MachinePhase.label(for: s.state ?? "idle"))
-                    if let p = s.loadedProfile, !p.isEmpty { LabeledContent("Profile", value: p) }
-                    HStack {
-                        reading(s.sensors.p, "bar")
-                        reading(s.sensors.f, "ml/s")
-                        reading(s.sensors.w, "g")
-                        reading(s.sensors.g, "g/s")
-                        reading(s.sensors.t, "°C")
-                    }
-                    if !machine.liveSamples.isEmpty { ShotChart(samples: machine.liveSamples) }
-                    controls(for: s)
-                } else {
-                    Text("Connected. Waiting for the machine…")
-                }
+        switch machine.state {
+        case .connected:
+            if let s = machine.status {
+                header(for: s)
+                metrics(for: s)
+                if !machine.liveSamples.isEmpty { ShotChart(samples: machine.liveSamples).themeCard() }
+                controls(for: s)
+            } else {
+                notice("Connected. Waiting for the machine…", icon: "antenna.radiowaves.left.and.right")
             }
-        } header: {
-            Text("Meticulous")
-        } footer: {
-            Text("Shots are saved on this phone when they finish.")
+        case .connecting:
+            notice("Connecting to \(settings.machineAddress)…", icon: "antenna.radiowaves.left.and.right")
+        case let .failed(reason):
+            notice(reason, icon: "exclamationmark.triangle")
+        case .idle:
+            if finder.isSearching {
+                notice("Looking for your machine on this Wi-Fi…", icon: "magnifyingglass")
+            } else if settings.machineURL == nil {
+                notice(finder.message ?? "Find your Meticulous machine in Settings.", icon: "magnifyingglass")
+            } else {
+                notice("Not connected", icon: "bolt.horizontal.circle")
+            }
         }
     }
 
-    /// Start, stop and the other buttons the web's Live page has, and a quick profile picker.
-    @ViewBuilder private func controls(for s: MachineStatus) -> some View {
-        // The web gates on the machine's own flag: right after a profile load the state is "brewing" but nothing is extracting yet.
-        if s.extracting {
-            HStack {
-                actionButton("Stop", "stop", "stop.fill", prominent: true)
-                actionButton("Continue", "continue", "forward.fill")
+    private func notice(_ text: String, icon: String) -> some View {
+        Label(text, systemImage: icon)
+            .themeText(.value)
+            .themeCard()
+    }
+
+    /// The state and the loaded profile: one profile picker, here at the top.
+    private func header(for s: MachineStatus) -> some View {
+        VStack(alignment: .leading, spacing: 3 * Theme.unit) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: Theme.unit) {
+                    Text("Meticulous").themeText(.label)
+                    Text(MachinePhase.label(for: s.state ?? "idle"))
+                        .themeText(.title)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                Spacer(minLength: 2 * Theme.unit)
+                ThemePill(text: s.extracting ? "Brewing" : "Live", tone: .live, oneLine: true)
+            }
+            profileRow(for: s)
+        }
+        .themeHero(live: s.extracting ? .charging : .none)
+    }
+
+    @ViewBuilder private func profileRow(for s: MachineStatus) -> some View {
+        let loaded = s.loadedProfile ?? ""
+        if profiles.isEmpty || s.extracting {
+            if !loaded.isEmpty {
+                Text(loaded).themeText(.value).lineLimit(2)
             }
         } else {
-            HStack {
-                actionButton("Start", "start", "play.fill", prominent: true)
-                actionButton("Tare", "tare", "scalemass")
-                actionButton("Preheat", "preheat", "flame")
-            }
-            HStack {
-                actionButton("Purge", "purge", "drop")
-                actionButton("Raise", "home", "arrow.up.to.line")
-                actionButton("Reset", "reset", "arrow.counterclockwise")
-                actionButton("Exit", "abort", "xmark.circle")
-            }
-            if !profiles.isEmpty {
-                Picker("Profile", selection: Binding(get: { loadedID(s) }, set: { id in Task { await load(id) } })) {
-                    Text("Choose…").tag(String?.none)
-                    ForEach(profiles) { Text($0.name).tag(String?.some($0.id)) }
+            Menu {
+                ForEach(profiles) { p in
+                    Button { Task { await load(p.id) } } label: {
+                        if p.id == loadedID(s) { Label(p.name, systemImage: "checkmark") } else { Text(p.name) }
+                    }
                 }
+            } label: {
+                HStack(spacing: 2 * Theme.unit) {
+                    Text(loaded.isEmpty ? "Choose a profile" : loaded)
+                        .themeText(.value, color: Theme.textPrimary)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down").themeText(.caption)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 3 * Theme.unit)
+                .frame(minHeight: 11 * Theme.unit)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radiusInner, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Theme.radiusInner, style: .continuous).strokeBorder(Theme.borderStrong, lineWidth: 1))
+            }
+            .disabled(busyAction != nil)
+            .accessibilityLabel("Profile, \(loaded.isEmpty ? "none" : loaded)")
+        }
+    }
+
+    private func metrics(for s: MachineStatus) -> some View {
+        VStack(spacing: 2 * Theme.unit) {
+            ThemeMetricTile(label: "Weight", value: format(s.sensors.w), unit: "g", large: true)
+            // Four equal tiles: the values are monospaced and shrink a little before they would wrap, so they fit an iPhone SE.
+            HStack(spacing: 2 * Theme.unit) {
+                ThemeMetricTile(label: "bar", value: format(s.sensors.p))
+                ThemeMetricTile(label: "ml/s", value: format(s.sensors.f))
+                ThemeMetricTile(label: "g/s", value: format(s.sensors.g))
+                ThemeMetricTile(label: "°C", value: format(s.sensors.t))
             }
         }
-        if let actionMessage { Text(actionMessage).font(.footnote).foregroundStyle(.secondary) }
+    }
+
+    private func format(_ value: Double?) -> String { value.map { String(format: "%.1f", $0) } ?? "–" }
+
+    /// Start (or Stop), then a grid of the other buttons the web's Live page has.
+    @ViewBuilder private func controls(for s: MachineStatus) -> some View {
+        // The web gates on the machine's own flag: right after a profile load the state is "brewing" but nothing is extracting yet.
+        VStack(spacing: 3 * Theme.unit) {
+            if s.extracting {
+                primary("Stop", "stop", "stop.fill", destructive: true)
+                controlGrid([("Continue", "continue", "forward.fill", false)])
+            } else {
+                primary("Start", "start", "play.fill")
+                controlGrid([
+                    ("Tare", "tare", "scalemass", false),
+                    ("Preheat", "preheat", "flame", false),
+                    ("Purge", "purge", "drop", false),
+                    ("Raise", "home", "arrow.up.to.line", false),
+                    ("Reset", "reset", "arrow.counterclockwise", true),
+                    ("Exit", "abort", "xmark.circle", true),
+                ])
+            }
+            if let actionMessage { Text(actionMessage).themeText(.subline) }
+            Text("Shots are saved on this phone when they finish.").themeText(.subline)
+        }
+    }
+
+    private func controlGrid(_ items: [(String, String, String, Bool)]) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2 * Theme.unit), count: 3), spacing: 2 * Theme.unit) {
+            ForEach(items, id: \.1) { title, action, icon, destructive in
+                Button { Task { await run(action) } } label: { Label(title, systemImage: icon) }
+                    .buttonStyle(ThemeControlButtonStyle(destructive: destructive))
+                    .disabled(busyAction != nil)
+            }
+        }
+    }
+
+    private func primary(_ title: String, _ action: String, _ icon: String, destructive: Bool = false) -> some View {
+        Button { Task { await run(action) } } label: { Label(title, systemImage: icon) }
+            .buttonStyle(ThemePrimaryButtonStyle(destructive: destructive))
+            .disabled(busyAction != nil)
     }
 
     private func loadedID(_ s: MachineStatus) -> String? {
         profiles.first { $0.name.caseInsensitiveCompare(s.loadedProfile ?? "") == .orderedSame }?.id
-    }
-
-    private func actionButton(_ title: String, _ action: String, _ icon: String, prominent: Bool = false) -> some View {
-        Button { Task { await run(action) } } label: {
-            Label(title, systemImage: icon).labelStyle(.titleAndIcon).font(.footnote).frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.bordered)
-        .tint(prominent ? .accentColor : .secondary)
-        .disabled(busyAction != nil)
     }
 
     private func run(_ action: String) async {
@@ -141,42 +205,42 @@ struct BrewView: View {
     }
 
     @ViewBuilder private var scaleSection: some View {
-        Section("Scale") {
+        ThemeSection(title: "Scale") {
             if scale.isConnected {
                 HStack(alignment: .firstTextBaseline) {
                     Text(String(format: "%.1f g", scale.reading?.grams ?? 0))
-                        .font(.system(size: 44, weight: .semibold, design: .rounded).monospacedDigit())
+                        .font(Theme.mono(ThemeTokens.typeHero, .semibold, relativeTo: .largeTitle))
+                        .foregroundStyle(Theme.textPrimary)
+                        .lineLimit(1).minimumScaleFactor(0.5)
                     Spacer()
                     Text(String(format: "%.1f g/s", scale.recorder.flow))
-                        .font(.title3.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .themeText(.value)
                 }
                 if scale.isBrewing {
                     ShotChart(samples: scale.recorder.samples)
-                    Button("Stop shot", systemImage: "stop.fill") { scale.stopShot() }
+                    Button { scale.stopShot() } label: { Label("Stop shot", systemImage: "stop.fill") }
+                        .buttonStyle(ThemePrimaryButtonStyle(destructive: true))
                 } else {
-                    HStack {
-                        Button("Tare", systemImage: "scalemass") { scale.tare() }
-                            .buttonStyle(.bordered)
-                        Spacer()
-                        Button("Start shot", systemImage: "play.fill") { scale.startShot() }
-                            .buttonStyle(.borderedProminent)
+                    HStack(spacing: 2 * Theme.unit) {
+                        Button { scale.tare() } label: { Label("Tare", systemImage: "scalemass") }
+                            .buttonStyle(ThemeControlButtonStyle())
+                        Button { scale.startShot() } label: { Label("Start shot", systemImage: "play.fill") }
+                            .buttonStyle(ThemeControlButtonStyle())
                     }
-                    Text("The shot starts by itself when coffee reaches the cup, and stops when it ends.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                    Text("The shot starts by itself when coffee reaches the cup, and stops when it ends.").themeText(.subline)
                 }
             } else {
-                NavigationLink("Connect a Decent Scale or Bookoo") { ScalePickerView() }
+                NavigationLink { ScalePickerView() } label: {
+                    HStack {
+                        Text("Connect a Decent Scale or Bookoo").themeText(.value, color: Theme.textPrimary)
+                        Spacer()
+                        Image(systemName: "chevron.right").themeText(.caption)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
-    }
-
-    private func reading(_ value: Double?, _ unit: String) -> some View {
-        VStack {
-            Text(value.map { String(format: "%.1f", $0) } ?? "–").font(.title3.monospacedDigit())
-            Text(unit).font(.caption).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
     }
 }
 

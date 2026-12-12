@@ -16,6 +16,8 @@ final class AppSettings {
     var scaleIdentifier: String? { didSet { defaults.set(scaleIdentifier, forKey: "scaleIdentifier") } }
     /// Dose put on a new scale shot when no other is known.
     var defaultDose: Double { didSet { defaults.set(defaultDose, forKey: "defaultDose") } }
+    /// Dark by default on a fresh install, whatever the system setting.
+    var appearance: Appearance { didSet { defaults.set(appearance.rawValue, forKey: "appearance") } }
     /// Ask the coach about every new shot automatically (uses the free allowance).
     var autoAnalyze: Bool { didSet { defaults.set(autoAnalyze, forKey: "autoAnalyze") } }
 
@@ -35,6 +37,7 @@ final class AppSettings {
         let dose = defaults.double(forKey: "defaultDose")
         defaultDose = dose > 0 ? dose : 18
         autoAnalyze = defaults.bool(forKey: "autoAnalyze")
+        appearance = defaults.string(forKey: "appearance").flatMap(Appearance.init(rawValue:)) ?? .dark
         lastHistorySync = defaults.object(forKey: "lastHistorySync") as? Date
         lastPreheatSent = defaults.object(forKey: "lastPreheatSent") as? Date
     }

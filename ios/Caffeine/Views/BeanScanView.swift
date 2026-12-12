@@ -21,11 +21,11 @@ struct BeanScanView: View {
                         Label("Choose a photo of the bag", systemImage: "photo")
                     }
                     if working { HStack { ProgressView(); Text("Reading the label…") } }
-                    if let message { Text(message).foregroundStyle(.secondary) }
+                    if let message { Text(message).foregroundStyle(Theme.textSecondary) }
                 } footer: {
                     Text("Your phone reads the words on the label. Only those words are sent to Caffeine's coach service and its AI provider to fill in the form.\(ProStore.proLabel) The photo stays on your phone.")
                 }
-            }
+            }.themeList()
             .navigationTitle("Scan a bag")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Cancel") { dismiss() } }
