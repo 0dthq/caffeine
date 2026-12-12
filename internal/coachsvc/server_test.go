@@ -432,3 +432,46 @@ func TestFreeTierResendsAreBoundedByTheMonth(t *testing.T) {
 		t.Fatalf("model calls = %d for one shot, want 5", got)
 	}
 }
+
+func TestUnlimitedOpensEverything(t *testing.T) {
+	p := &stubProvider{reply: `{"change":"Grind finer","rationale":"Ran 20 s.","confidence":"medium"}`}
+	s := newFullServer(t, p)
+	s.cfg.Unlimited = true
+	free := Proof{AppTransaction: appTx(t, "A")}
+	// Far past the free tier (2) and the daily cap (3), including the same shot resent past the free repeats.
+	for i := 0; i < 8; i++ {
+		rec, out := post(t, s, "/v1/analyze", AnalyzeRequest{Proof: free, Shot: scaleShot("s1")})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("analyze %d: %d %v", i, rec.Code, out)
+		}
+		p.reply = `{"change":"Grind finer","rationale":"Ran 20 s.","confidence":"medium"}`
+		rec, out = post(t, s, "/v1/coach", CoachRequest{Proof: free, Shot: scaleShot("s1")})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("coach %d: %d %v", i, rec.Code, out)
+		}
+		p.reply = "## Headline\nB ran longer."
+		rec, out = post(t, s, "/v1/compare", CompareRequest{Proof: free, A: scaleShot("a"), B: scaleShot("b")})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("compare %d: %d %v", i, rec.Code, out)
+		}
+		p.reply = `{"name":"Steady 9-Bar Ramp","reason":"Holds 9 bar."}`
+		rec, out = post(t, s, "/v1/profile-name", ProfileNameRequest{Proof: free, Profile: json.RawMessage(`{"name":"x"}`)})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("name %d: %d %v", i, rec.Code, out)
+		}
+		p.reply = `{"name":"Monarch","roaster":"Onyx","confidence":0.8}`
+		rec, out = post(t, s, "/v1/bean-text", BeanTextRequest{Proof: free, Text: "ONYX Monarch"})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("bean %d: %d %v", i, rec.Code, out)
+		}
+	}
+	// Verification still applies.
+	rec, _ := post(t, s, "/v1/compare", CompareRequest{Proof: Proof{AppTransaction: "bad"}, A: scaleShot("a"), B: scaleShot("b")})
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("bad proof: %d", rec.Code)
+	}
+	rec, out := post(t, s, "/v1/status", free)
+	if rec.Code != http.StatusOK || out["unlimited"] != true {
+		t.Errorf("status: %d %v", rec.Code, out)
+	}
+}

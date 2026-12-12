@@ -39,6 +39,9 @@ type Config struct {
 	FreePerMonth int
 	// ProPerDay is the fair-use cap on AI calls per subscriber per day.
 	ProPerDay int
+	// Unlimited turns every Pro check and every usage cap off (free tier, daily cap, resend rule): any caller with a valid
+	// App Store proof gets every endpoint. The Pro code stays, so setting this false brings the limits back.
+	Unlimited bool
 	// Usage, when set, records token counts per call (no shot data).
 	Usage *ai.Recorder
 	Log   *slog.Logger
@@ -85,6 +88,8 @@ type QuotaState struct {
 	FreePerMonth int        `json:"free_per_month"`
 	FreeLeft     int        `json:"free_left"`
 	ProLeftToday int        `json:"pro_left_today,omitempty"`
+	// Unlimited is true while the service charges no one: the app should not show limits or upgrade prompts.
+	Unlimited bool `json:"unlimited,omitempty"`
 }
 
 // caller is who a request counts against, after its proof checks out.
@@ -136,7 +141,7 @@ func (s *Server) identify(p Proof) (caller, error) {
 
 func (s *Server) state(ctx context.Context, c caller) (QuotaState, error) {
 	now := s.cfg.Now()
-	st := QuotaState{FreePerMonth: s.cfg.FreePerMonth}
+	st := QuotaState{FreePerMonth: s.cfg.FreePerMonth, Unlimited: s.cfg.Unlimited}
 	used, err := s.cfg.Quota.Used(ctx, c.appKey, Window(now, false))
 	if err != nil {
 		return st, err
@@ -158,6 +163,9 @@ func (s *Server) state(ctx context.Context, c caller) (QuotaState, error) {
 // reserve charges one call to the right allowance. Pro callers use the daily fair-use cap; others the monthly free tier, which
 // only covers analysis.
 func (s *Server) reserve(ctx context.Context, c caller, feature, shotID string) (func(), string, error) {
+	if s.cfg.Unlimited {
+		return func() {}, "", nil
+	}
 	now := s.cfg.Now()
 	if c.pro {
 		refund, err := s.cfg.Quota.Reserve(ctx, c.subKey, Window(now, true), feature, shotID, s.cfg.ProPerDay, now)

@@ -81,7 +81,9 @@ func run(log *slog.Logger) error {
 		Quota:        quota,
 		FreePerMonth: envInt("COACH_FREE_PER_MONTH", 5),
 		ProPerDay:    envInt("COACH_PRO_PER_DAY", 40),
-		Log:          log,
+		// Open by default (owner, Dec 12): no Pro check and no caps. COACH_UNLIMITED=0 restores the tiers.
+		Unlimited: envOr("COACH_UNLIMITED", "1") != "0",
+		Log:       log,
 	})
 	if err != nil {
 		return err
