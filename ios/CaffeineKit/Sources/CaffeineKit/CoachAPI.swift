@@ -361,14 +361,14 @@ public struct CoachClient: Sendable {
         return (r.suggestion, r.quota)
     }
 
-    /// Two shots side by side. Pro only.
+    /// Two shots side by side. Pro only when the service runs its tiers; open while it is unlimited.
     public func compare(_ a: CoachAPI.Shot, _ b: CoachAPI.Shot, proof: CoachAPI.Proof) async throws -> (CoachAPI.Comparison, CoachAPI.QuotaState?) {
         let r: CoachAPI.CompareResponse = try await post("v1/compare", body: CoachAPI.CompareRequest(
             appTransaction: proof.appTransaction, transaction: proof.transaction, a: a, b: b))
         return (r.comparison, r.quota)
     }
 
-    /// A short name for a machine profile. Pro only.
+    /// A short name for a machine profile. Pro only when the service runs its tiers.
     public func profileName(profileJSON: Data, currentName: String, proof: CoachAPI.Proof) async throws -> (CoachAPI.ProfileName, CoachAPI.QuotaState?) {
         let r: CoachAPI.ProfileNameResponse = try await post("v1/profile-name", body: CoachAPI.ProfileNameRequest(
             appTransaction: proof.appTransaction, transaction: proof.transaction, profile: RawJSON(profileJSON), currentName: currentName))

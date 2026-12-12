@@ -33,6 +33,15 @@ CI (`.github/workflows/ios.yml`) runs the package tests and the app's unit tests
 | Product ids `dev.apohor.caffeine.pro.monthly` / `.yearly` | `Caffeine/Store/ProStore.swift` | Must match the products in App Store Connect and `COACH_PRODUCTS` on the service. |
 | Signing team | Xcode, or the `testflight` environment's `APPLE_TEAM_ID` | Not in the repository. |
 
+## Versions
+
+One product number covers the web server, the coach service and the iPhone app. A release `vX.Y.Z` and the iPhone build `ios-vX.Y.Z`
+carry the same number, and `MARKETING_VERSION` in `project.yml` is set to it in the same release, so local builds match TestFlight.
+The iPhone build for a release is tagged `ios-vX.Y.Z` on the `vX.Y.Z` commit, or on a later `main` commit when only `ios/` and
+`docs/` changed since that tag and both iOS checks are green there. An iPhone-only fix after that goes out as the next patch for both,
+for example `v1.3.1` and `ios-v1.3.1` on the same commit and `MARKETING_VERSION` 1.3.1, never an iOS-only number. Tags are never reused.
+`ios-testflight.yml` takes the app version from the `ios-v` tag.
+
 ## TestFlight
 
 `.github/workflows/ios-testflight.yml` (ported from Rivolt's) signs the app with Xcode's automatic cloud signing and uploads it

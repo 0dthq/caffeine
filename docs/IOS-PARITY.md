@@ -5,7 +5,7 @@ Goal: whatever the web app does, the iPhone app does too, or the difference is o
 The two apps differ in one way that shapes everything below. The web app is a Go server (`cmd/caffeine`) that sits next to the machine:
 it proxies the Meticulous API, keeps shots in SQLite, holds the user's own AI keys and sends Web Push. The iPhone app has no server. It talks to
 the machine on the LAN itself (socket.io for live data, HTTP `/api/v1/...` for everything else), keeps data on the phone (SwiftData), and
-gets AI from the hosted coach (`cmd/caffeine-coach`, App Store-verified, Pro-gated for the paid features).
+gets AI from the hosted coach (`cmd/caffeine-coach`, App Store-verified; everything is free for now, see "Free for now").
 
 Plan kinds:
 
@@ -106,7 +106,8 @@ merges). A row marked `-` in `PR` was already present.
 | AI providers, keys, models, per-feature provider choice | not applicable | difference on purpose, see below | |
 | AI usage and cost ledger | not applicable | difference on purpose, see below | |
 | Machine address and discovery | present (iOS only: the web server has the address in its config) | | |
-| Pro, restore purchases, quota, auto-analyze (iOS only) | present | | |
+| Pro, restore purchases, quota (iOS only) | kept in the code but hidden while everything is free, see "Free for now" | difference on purpose | |
+| Auto-analyze (iOS only) | present | | |
 
 ## The (c) decisions
 
@@ -136,7 +137,7 @@ the web's extractor. The user reviews the filled form before saving, as on the w
 ## Differences on purpose
 
 - **AI provider keys, model choice, image and speech provider settings, AI usage ledger.** The iPhone app uses the hosted coach, so there is
-  no per-user key or provider to configure and nothing for the phone to show as cost. Quota (free left, Pro left today) is shown instead.
+  no per-user key or provider to configure and nothing for the phone to show as cost. No quota is shown while everything is free.
 - **Shot history lives on the phone**, not in a server database; analysis and coach results are stored on each shot.
 - **Web Push, VAPID, subscriptions** are replaced by local notifications (above).
 - **Server-side preheat schedule** is replaced by reminders that preheat on one tap (above).
@@ -147,13 +148,21 @@ the web's extractor. The user reviews the filled form before saving, as on the w
 All new endpoints take the same `Proof` and return `401 unverified` / `402 quota` as the existing ones, and a failed model call is
 refunded.
 
-| Endpoint | Body | Answer | Gate |
+| Endpoint | Body | Answer | Gate while the coach runs with `COACH_UNLIMITED` off |
 | --- | --- | --- | --- |
 | `POST /v1/compare` | proof, `a` and `b` shots (as `/v1/analyze`), their ratings and notes | `{comparison: {model, markdown}, quota}` | Pro (like `/v1/coach`) |
 | `POST /v1/profile-name` | proof, `profile`, `current_name` | `{suggestion: {name, reason}, quota}` | Pro |
 | `POST /v1/bean-text` | proof, `text` (recognised from the bag) | `{bean: {...}, quota}` | Pro |
 
-Which of these should be free is a plan-limit decision for the owner; this plan follows the existing rule (free tier = analysis only).
+The Gate column is what the tiers do when the coach's `COACH_UNLIMITED` is off. It is on by default (owner, Dec 12), so no endpoint needs Pro today.
+
+## Free for now
+
+Owner ruling Dec 12: "remove any pro limitations for now" and "unlimited ai calls for now". The coach (v1.3.0) runs with
+`COACH_UNLIMITED` on by default: any caller with a valid App Store proof gets every endpoint with no Pro check, free allowance, daily cap or
+resend rule. The app (`ProStore.everythingFree`) gates nothing on Pro and hides the paywall, upgrade prompts, Pro status, quota lines and
+Restore purchases. The StoreKit code, the paywall view and the products are kept. This is a documented difference from the web only in the
+sense that the web has no plans at all.
 
 ## Open
 
@@ -163,7 +172,7 @@ Which of these should be free is a plan-limit decision for the owner; this plan 
 - **Privacy wording** (owner): the new coach endpoints send bean text (never the photo), a profile's JSON and shots to the coach and its AI
   provider. #10 corrected the Settings About text, the paywall feature list and the Compare footer to say so; the owner may reword them.
   The hosted privacy page is outside this repo and was not checked. Each screen that sends something says so in its own footer.
-- **Free or Pro** (owner): compare, profile name and bean scan are Pro-only, the same rule as `/v1/coach`.
+- **Free or Pro** (owner, decided Dec 12): everything is free for now, see "Free for now". Pro comes back by flipping `ProStore.everythingFree` and the coach's `COACH_UNLIMITED`.
 - **Preheat reminders** (done in #6): the notification action uses the foreground option, so tapping "Preheat now" opens the app, which sends
   the command. The background-only variant was not tried.
 - **AI profile art** is not built. It needs an OpenAI or Gemini image key on the hosted coach (it runs on Anthropic only) and costs per

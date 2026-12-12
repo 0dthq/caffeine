@@ -47,7 +47,7 @@ final class CoachModel {
 
     func coach(_ shot: ShotRecord, siblings: [ShotRecord]) async {
         guard let client else { message = Self.unavailable; return }
-        guard store.isPro else { needsPro = true; return }
+        guard store.unlocked else { needsPro = true; return }
         working.insert(shot.id)
         defer { working.remove(shot.id) }
         do {
@@ -65,10 +65,10 @@ final class CoachModel {
         }
     }
 
-    /// Two shots side by side (Pro). Returns the markdown report.
+    /// Two shots side by side. Returns the markdown report.
     func compare(_ a: ShotRecord, _ b: ShotRecord) async -> String? {
         guard let client else { message = Self.unavailable; return nil }
-        guard store.isPro else { needsPro = true; return nil }
+        guard store.unlocked else { needsPro = true; return nil }
         working.insert(a.id)
         defer { working.remove(a.id) }
         do {
@@ -81,10 +81,10 @@ final class CoachModel {
         }
     }
 
-    /// A short name for a profile's JSON (Pro).
+    /// A short name for a profile's JSON.
     func suggestName(profileJSON: Data, currentName: String) async -> CoachAPI.ProfileName? {
         guard let client else { message = Self.unavailable; return nil }
-        guard store.isPro else { needsPro = true; return nil }
+        guard store.unlocked else { needsPro = true; return nil }
         do {
             let (n, q) = try await client.profileName(profileJSON: profileJSON, currentName: currentName, proof: try await store.proof())
             if let q { quota = q }
@@ -95,10 +95,10 @@ final class CoachModel {
         }
     }
 
-    /// A bag's details from text read off its label (Pro). Only the text is sent, not the photo.
+    /// A bag's details from text read off its label. Only the text is sent, not the photo.
     func readBean(text: String) async -> CoachAPI.ReadBean? {
         guard let client else { message = Self.unavailable; return nil }
-        guard store.isPro else { needsPro = true; return nil }
+        guard store.unlocked else { needsPro = true; return nil }
         do {
             let (b, q) = try await client.readBean(text: text, proof: try await store.proof())
             if let q { quota = q }
@@ -116,6 +116,8 @@ final class CoachModel {
         case let .quota(reason, state)?:
             quota = state ?? quota
             switch reason {
+            case _ where ProStore.everythingFree:
+                message = "That's the coach's limit for now. Try again later."
             case "free_used":
                 message = "You've used this month's free analyses."
                 needsPro = true
