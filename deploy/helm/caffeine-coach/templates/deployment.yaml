@@ -57,6 +57,8 @@ spec:
               value: {{ .Values.coach.products | quote }}
             - name: COACH_FREE_PER_MONTH
               value: {{ .Values.coach.freePerMonth | quote }}
+            - name: COACH_UNLIMITED
+              value: {{ .Values.coach.unlimited | quote }}
             - name: COACH_PRO_PER_DAY
               value: {{ .Values.coach.proPerDay | quote }}
             {{- with .Values.coach.aiProvider }}

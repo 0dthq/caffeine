@@ -47,7 +47,7 @@ go run ./cmd/caffeine-coach
 | `COACH_BUNDLE_ID` | | Required. The app's bundle id. |
 | `COACH_PRODUCTS` | | Required. Comma-separated Pro product ids. |
 | `COACH_ENVIRONMENT` | `Production` | `Sandbox` accepts TestFlight and sandbox purchases. Run one service per environment. |
-| `COACH_UNLIMITED` | `1` | While on (the default, owner ruling Dec 12), no endpoint needs Pro and there is no free allowance, daily cap or resend rule: any caller with a valid App Store proof gets every endpoint without limit, and `/v1/status` says `unlimited: true`. The proof check (401) and request-size limits stay. `0` brings the tiers below back; the notes on Pro-only endpoints and caps apply then. |
+| `COACH_UNLIMITED` | `true` | While on (the default, owner ruling Dec 12), no endpoint needs Pro and there is no free allowance, daily cap or resend rule: any caller with a valid App Store proof gets every endpoint without limit, and `/v1/status` says `unlimited: true` (its other fields, `pro`, `free_left` and so on, are then not meaningful and the app ignores them). The proof check (401) and request-size limits stay. `true`, `false`, `1` or `0` only; any other value stops the service at start. `false` (Helm: `coach.unlimited`) brings the tiers below back; the notes on Pro-only endpoints and caps apply then. |
 | `COACH_FREE_PER_MONTH` | `5` | Free analyses per Apple account per month. `0` turns the free tier off. |
 | `COACH_PRO_PER_DAY` | `40` | Fair-use cap per subscriber per day, analysis and coach together. |
 | `COACH_DB` | `coach.db` | SQLite file. |
