@@ -19,6 +19,8 @@ coach:
   environment: Production
   # The Pro subscription product ids, comma separated (ios/Caffeine/Store/ProStore.swift).
   products: dev.apohor.caffeine.pro.monthly,dev.apohor.caffeine.pro.yearly
+  # true: no Pro check and no usage caps (owner ruling Dec 12). false: the free tier and caps below apply.
+  unlimited: true
   freePerMonth: 5
   proPerDay: 40
   # anthropic | openai | gemini. Empty: the first provider whose key is set.

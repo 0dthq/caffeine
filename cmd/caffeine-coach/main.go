@@ -6,6 +6,7 @@
 //	COACH_PRODUCTS       comma-separated Pro product ids (required)
 //	COACH_FREE_PER_MONTH free analyses per install per month (default 5)
 //	COACH_PRO_PER_DAY    fair-use cap per subscriber per day (default 40)
+//	COACH_UNLIMITED      true (default): no Pro check and no usage caps; false: free tier, Pro and caps apply
 //	COACH_DB             SQLite file for the counts (default ./coach.db)
 //	ADDR                 listen address (default :8080)
 //	AI_PROVIDER          openai | anthropic | gemini (default: first one with a key)
@@ -70,6 +71,10 @@ func run(log *slog.Logger) error {
 	}
 	defer quota.Close()
 
+	unlimited, err := envBool("COACH_UNLIMITED", true)
+	if err != nil {
+		return err
+	}
 	srv, err := coachsvc.New(coachsvc.Config{
 		Verifier:     verifier,
 		Policy:       policy,
@@ -81,7 +86,9 @@ func run(log *slog.Logger) error {
 		Quota:        quota,
 		FreePerMonth: envInt("COACH_FREE_PER_MONTH", 5),
 		ProPerDay:    envInt("COACH_PRO_PER_DAY", 40),
-		Log:          log,
+		// Open by default (owner, Dec 12): no Pro check and no caps. COACH_UNLIMITED=false restores the tiers.
+		Unlimited: unlimited,
+		Log:       log,
 	})
 	if err != nil {
 		return err
@@ -146,6 +153,20 @@ func envOr(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// envBool reads a boolean (1, t, true, 0, f, false, any case). Unset or empty is the fallback; anything else is an error, so a typo
+// can never leave a limit switched the wrong way.
+func envBool(key string, fallback bool) (bool, error) {
+	v := os.Getenv(key)
+	if v == "" {
+		return fallback, nil
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		return false, fmt.Errorf("%s=%q: want true or false", key, v)
+	}
+	return b, nil
 }
 
 func envInt(key string, fallback int) int {

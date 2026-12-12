@@ -11,7 +11,7 @@ account: each request carries Apple-signed proof, which the service checks offli
 | Method and path | Body | Answer |
 | --- | --- | --- |
 | `GET /healthz` | | `ok` |
-| `POST /v1/status` | proof | `{pro, pro_until, free_per_month, free_left, pro_left_today}` |
+| `POST /v1/status` | proof | `{pro, pro_until, free_per_month, free_left, pro_left_today, unlimited}` |
 | `POST /v1/analyze` | proof and `shot` | `{analysis, quota}`. Free tier or Pro. |
 | `POST /v1/coach` | proof, `shot`, `siblings` (up to 5 recent shots) | `{suggestion, quota}`. Pro only. |
 | `POST /v1/compare` | proof, `a` and `b` (shots as for analyze, each with its `rating` and `note`) | `{comparison: {model, created_at, markdown}, quota}`. Pro only. The same pair is charged once, in either order. |
@@ -47,6 +47,7 @@ go run ./cmd/caffeine-coach
 | `COACH_BUNDLE_ID` | | Required. The app's bundle id. |
 | `COACH_PRODUCTS` | | Required. Comma-separated Pro product ids. |
 | `COACH_ENVIRONMENT` | `Production` | `Sandbox` accepts TestFlight and sandbox purchases. Run one service per environment. |
+| `COACH_UNLIMITED` | `true` | While on (the default, owner ruling Dec 12), no endpoint needs Pro and there is no free allowance, daily cap or resend rule: any caller with a valid App Store proof gets every endpoint without limit, and `/v1/status` says `unlimited: true` (its other fields, `pro`, `free_left` and so on, are then not meaningful and the app ignores them). The proof check (401) and request-size limits stay. `true`, `false`, `1` or `0` only; any other value stops the service at start. `false` (Helm: `coach.unlimited`) brings the tiers below back; the notes on Pro-only endpoints and caps apply then. |
 | `COACH_FREE_PER_MONTH` | `5` | Free analyses per Apple account per month. `0` turns the free tier off. |
 | `COACH_PRO_PER_DAY` | `40` | Fair-use cap per subscriber per day, analysis and coach together. |
 | `COACH_DB` | `coach.db` | SQLite file. |
