@@ -136,7 +136,7 @@ struct ShotChart: View {
     }
 
     private var legend: some View {
-        HStack(spacing: 2 * Theme.unit) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 22 * Theme.unit), spacing: 2 * Theme.unit)], alignment: .leading, spacing: 2 * Theme.unit) {
             ForEach(present) { series in
                 let off = hidden.contains(series)
                 Button {
@@ -147,13 +147,12 @@ struct ShotChart: View {
                         Text(series.rawValue).themeText(.caption, color: off ? Theme.textTertiary : Theme.textSecondary).lineLimit(1)
                     }
                     .padding(.horizontal, 2 * Theme.unit)
-                    .frame(minHeight: 8 * Theme.unit)
+                    .frame(maxWidth: .infinity, minHeight: 8 * Theme.unit)
                     .overlay(Capsule().strokeBorder(Theme.border, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(series.rawValue), \(off ? "hidden" : "shown")")
             }
-            Spacer(minLength: 0)
         }
     }
 
@@ -203,7 +202,7 @@ struct MetricsRow: View {
             ThemeMetricTile(label: "Time", value: String(format: "%.0f", metrics.duration), unit: "s")
             ThemeMetricTile(label: "Out", value: String(format: "%.1f", metrics.finalWeight), unit: "g")
             if let r = metrics.ratio(dose: dose) { ThemeMetricTile(label: "Ratio", value: String(format: "1:%.1f", r)) }
-            if let p = metrics.peakPressure { ThemeMetricTile(label: "Peak bar", value: String(format: "%.1f", p)) }
+            if let p = metrics.peakPressure { ThemeMetricTile(label: "Peak", value: String(format: "%.1f", p), unit: "bar") }
         }
     }
 }
