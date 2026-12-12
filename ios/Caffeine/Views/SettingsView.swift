@@ -101,7 +101,7 @@ struct SettingsView: View {
 
                 Section("About") {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-                    Text("Your shots, beans and profiles stay on this phone. When the app opens it asks Caffeine's coach service to check the app with Apple's signed proof and sends no shot data. Everything is free for now. When you use a coach feature, or have Analyze every new shot on, it sends to the service and its AI provider: the shot (readings, name, rating, taste, dose, grind, notes, bag and the profile it ran), up to five earlier shots when you ask what to change next, the two shots you compare, a profile you ask it to name, or the words your phone read from a bag label. Photos never leave the phone. The service doesn't store what it receives.")
+                    Text("Your shots, beans and profiles stay on this phone. \(ProStore.launchCheckText) When you use a coach feature, or have Analyze every new shot on, it sends to the service and its AI provider: the shot (readings, name, rating, taste, dose, grind, notes, bag and the profile it ran), up to five earlier shots when you ask what to change next, the two shots you compare, a profile you ask it to name, or the words your phone read from a bag label. Photos never leave the phone. The service doesn't store what it receives.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }

@@ -15,6 +15,16 @@ final class ProStore {
     /// Pro labels stay hidden. The StoreKit code below is kept so Pro can return by flipping this and the coach's COACH_UNLIMITED.
     static let everythingFree = true
 
+    /// " (Caffeine Pro)" after a feature's footer while Pro is on sale, nothing while everything is free.
+    static var proLabel: String { everythingFree ? "" : " (Caffeine Pro)" }
+
+    /// The About sentence about the launch check, which differs while everything is free.
+    static var launchCheckText: String {
+        everythingFree
+            ? "When the app opens it asks Caffeine's coach service to check the app with Apple's signed proof and sends no shot data. Everything is free for now."
+            : "When the app opens it asks Caffeine's coach service for your plan and allowance, with Apple's signed purchase proof and no shot data."
+    }
+
     /// Whether Pro-only features are open to this user.
     var unlocked: Bool { Self.everythingFree || isPro }
 

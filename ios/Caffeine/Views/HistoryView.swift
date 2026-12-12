@@ -168,7 +168,7 @@ struct ShotDetailView: View {
                     }
                 }
             } footer: {
-                Text("The coach compares the two shots side by side.")
+                Text("The coach compares the two shots side by side.\(ProStore.proLabel)")
             }
             .sheet(item: $comparing) { CompareView(a: shot, b: $0) }
         }

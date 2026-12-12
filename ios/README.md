@@ -37,8 +37,10 @@ CI (`.github/workflows/ios.yml`) runs the package tests and the app's unit tests
 
 One product number covers the web server, the coach service and the iPhone app. A release `vX.Y.Z` and the iPhone build `ios-vX.Y.Z`
 carry the same number, and `MARKETING_VERSION` in `project.yml` is set to it in the same release, so local builds match TestFlight.
-An iPhone-only fix between releases goes out as the next patch for both: tag `vX.Y.Z+1` and `ios-vX.Y.Z+1` on the same commit, never an
-iOS-only number. Tags are never reused. `ios-testflight.yml` takes the app version from the `ios-v` tag.
+The iPhone build for a release is tagged `ios-vX.Y.Z` on the `vX.Y.Z` commit, or on a later `main` commit when only `ios/` and
+`docs/` changed since that tag and both iOS checks are green there. An iPhone-only fix after that goes out as the next patch for both,
+for example `v1.3.1` and `ios-v1.3.1` on the same commit and `MARKETING_VERSION` 1.3.1, never an iOS-only number. Tags are never reused.
+`ios-testflight.yml` takes the app version from the `ios-v` tag.
 
 ## TestFlight
 
