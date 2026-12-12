@@ -66,6 +66,8 @@ struct ShotChart: View {
 
     init(samples: [ShotSample], zoomable: Bool = false, height: CGFloat = 260, initialSelection: Double? = nil) {
         self.samples = samples; self.zoomable = zoomable; self.height = height; self.initialSelection = initialSelection
+        let m = max(samples.map(\.w).max() ?? 0, 1)
+        self.weightMax = (m / Self.top).rounded(.up) * Self.top
         _shown = State(initialValue: initialSelection)
     }
 
@@ -79,10 +81,8 @@ struct ShotChart: View {
     /// The graph has two axes like the web chart: bar and ml/s on the left (0 to 12), grams on the right. Everything is drawn on the left
     /// range, with weight stretched to it and temperature in its own band, so pressure is not squashed by the weight's size.
     static let top = 12.0
-    private var weightMax: Double {
-        let m = max(samples.map(\.w).max() ?? 0, 1)
-        return (m / Self.top).rounded(.up) * Self.top
-    }
+    /// Computed once per chart, not per point.
+    private let weightMax: Double
     private var tempRange: ClosedRange<Double> { 70...110 }
 
     private func plot(_ series: ShotSeries, _ raw: Double) -> Double {
@@ -144,7 +144,7 @@ struct ShotChart: View {
             if let s = selectedSample {
                 ShotReadout(sample: s)
             } else {
-                Text(zoomable && window > 0 ? "Touch and hold, then drag, to read a moment" : "Touch or drag the graph to read a moment")
+                Text(zoomable && window > 0 ? "Drag along the shot. Pick All to read a moment" : "Tap the graph, or touch and hold then drag, to read a moment")
                     .themeText(.subline).multilineTextAlignment(.center).minimumScaleFactor(0.6)
                     .frame(maxWidth: .infinity, alignment: .center)
             }
@@ -199,13 +199,14 @@ struct ShotChart: View {
         }
         .chartOverlay { proxy in
             GeometryReader { geo in
-                // A touch or drag anywhere on the plot reads that moment. (chartXSelection did not fire inside a List row.)
-                Rectangle().fill(Color.clear).contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+                // A tap reads that moment; touch and hold, then drag, scrubs. Done with UIKit recognizers: a plain swipe fails
+                // them at once, so the page keeps scrolling. While zoomed the chart's own horizontal scroll owns the touch.
+                if window == 0 {
+                    ScrubTouchView { x in
                         guard let frame = proxy.plotFrame else { return }
-                        let x = value.location.x - geo[frame].origin.x
-                        if let t: Double = proxy.value(atX: x) { shown = t }
-                    })
+                        if let t: Double = proxy.value(atX: x - geo[frame].origin.x) { shown = t }
+                    }
+                }
             }
         }
         .chartXAxisLabel { Text("seconds · left: bar, ml/s · right: g").lineLimit(2).minimumScaleFactor(0.6) }
@@ -269,5 +270,34 @@ struct Sparkline: View {
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .accessibilityHidden(true)
+    }
+}
+
+/// A clear view that reports a tap, or a touch-and-hold followed by a drag, as an x position in its own coordinates.
+/// A quick swipe fails both recognizers immediately, so a surrounding scroll view still gets it.
+struct ScrubTouchView: UIViewRepresentable {
+    let onPick: (CGFloat) -> Void
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
+        let hold = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.held(_:)))
+        hold.minimumPressDuration = 0.2
+        view.addGestureRecognizer(tap)
+        view.addGestureRecognizer(hold)
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) { context.coordinator.onPick = onPick }
+    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
+
+    final class Coordinator: NSObject {
+        var onPick: (CGFloat) -> Void
+        init(onPick: @escaping (CGFloat) -> Void) { self.onPick = onPick }
+        @objc func tapped(_ g: UITapGestureRecognizer) { if g.state == .ended { onPick(g.location(in: g.view).x) } }
+        @objc func held(_ g: UILongPressGestureRecognizer) {
+            if g.state == .began || g.state == .changed { onPick(g.location(in: g.view).x) }
+        }
     }
 }
