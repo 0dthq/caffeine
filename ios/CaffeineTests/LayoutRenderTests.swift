@@ -265,6 +265,34 @@ final class LayoutRenderTests: XCTestCase {
         return (Int(px[0]), Int(px[1]), Int(px[2]))
     }
 
+    func testBeansActiveBagCard() throws {
+        let container = try ModelContainer(for: ShotRecord.self, BeanBag.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let active = BeanBag(name: "Washed Gesha", roaster: "Onyx", origin: "Ethiopia", process: "Washed", roastLevel: "Light",
+                             roastDate: Calendar.current.date(byAdding: .day, value: -9, to: Date()), isActive: true)
+        active.defaultGrind = "14.5"; active.defaultGrindRPM = 600
+        let other = BeanBag(name: "House", roaster: "Local")
+        container.mainContext.insert(active); container.mainContext.insert(other)
+        XCTAssertTrue(BeanListOrder.active(in: [other, active]) === active)
+        XCTAssertEqual(BeanListOrder.others(in: [other, active]).count, 1)
+        XCTAssertNil(BeanListOrder.active(in: [other]))
+        let card = render("beans-active", width: 375) { ActiveBagCard(bean: active) }
+        let row = render("beans-row", width: 375) { BeanRow(bean: other) }
+        XCTAssertFalse(isBlank(card))
+        XCTAssertGreaterThan(card.size.height, row.size.height)
+        _ = render("beans-active-light", width: 375, scheme: .light) { ActiveBagCard(bean: active) }
+    }
+
+    func testProfilesLoadedPinnedRow() {
+        let ps = [ProfileSummary(id: "a", name: "Alpha"), ProfileSummary(id: "b", name: "Bravo"), ProfileSummary(id: "c", name: "Charlie")]
+        XCTAssertEqual(ProfileOrder.sorted(ps, loadedName: "Charlie").map(\.name), ["Charlie", "Alpha", "Bravo"])
+        XCTAssertEqual(ProfileOrder.sorted(ps, loadedName: nil).map(\.name), ["Alpha", "Bravo", "Charlie"])
+        XCTAssertEqual(ProfileOrder.sorted(ps, loadedName: "Nope").map(\.name), ["Alpha", "Bravo", "Charlie"])
+        let loaded = render("profile-row-loaded", width: 375) { ProfileRow(profile: ps[2], client: nil, isLoaded: true) }
+        let plain = render("profile-row-plain", width: 375) { ProfileRow(profile: ps[2], client: nil, isLoaded: false) }
+        XCTAssertNotEqual(loaded.pngData(), plain.pngData(), "the LOADED pill changes the row")
+        _ = render("profile-row-light", width: 375, scheme: .light) { ProfileRow(profile: ps[2], client: nil, isLoaded: true) }
+    }
+
     func testTabOrderHasBeansThirdProfilesLastAndNoSettings() {
         XCTAssertEqual(AppTab.allCases, [.brew, .shots, .beans, .profiles])
         XCTAssertEqual(AppTab.defaultTab, .brew)
