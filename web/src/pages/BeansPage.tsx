@@ -376,7 +376,8 @@ function BeanList({
 }) {
   return (
     <ul className={`space-y-2 ${dimmed ? "opacity-70" : ""}`}>
-      {beans.map((b) => (
+      {/* Active bag first (stable sort keeps the rest in order). */}
+      {[...beans].sort((a, c) => Number(!!c.active) - Number(!!a.active)).map((b) => (
         <li
           key={b.id}
           className={`flex flex-col gap-2 rounded-md border ${

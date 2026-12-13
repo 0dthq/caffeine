@@ -135,20 +135,21 @@ function sampleXs(samples: ShotSample[]): number[] {
   );
 }
 
-// Linear resample of (gx, gy) onto xs; NaN outside the ghost's range.
-function resample(gx: number[], gy: number[], xs: ArrayLike<number>): number[] {
-  const out: number[] = new Array(xs.length);
+// Linear resample of (gx, gy) onto xs; null (uPlot gap) outside the ghost's range.
+function resample(gx: number[], gy: number[], xs: ArrayLike<number>): (number | null)[] {
+  const out: (number | null)[] = new Array(xs.length);
   let j = 0;
   for (let i = 0; i < xs.length; i++) {
     const x = xs[i];
     if (!(gx.length > 1) || x < gx[0] || x > gx[gx.length - 1]) {
-      out[i] = NaN;
+      out[i] = null;
       continue;
     }
     while (j < gx.length - 2 && gx[j + 1] < x) j++;
     const dx = gx[j + 1] - gx[j];
     const t = dx > 0 ? (x - gx[j]) / dx : 0;
-    out[i] = gy[j] + (gy[j + 1] - gy[j]) * t;
+    const v = gy[j] + (gy[j + 1] - gy[j]) * t;
+    out[i] = Number.isFinite(v) ? v : null;
   }
   return out;
 }

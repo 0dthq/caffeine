@@ -239,6 +239,16 @@ export default function LivePage() {
   }, [tick]);
 
   const hasSamples = bufRef.current.n > 0;
+  // Derived facts (peak pressure · yield · time), like the app's Brew screen.
+  // `tick` re-renders drive this; the ring buffer is read, not copied.
+  const derivedFacts = (() => {
+    const b = bufRef.current;
+    const len = Math.min(b.n, RING);
+    if (len === 0) return null;
+    let peak = 0;
+    for (let i = 0; i < len; i++) if (b.p[i] > peak) peak = b.p[i];
+    return `peak ${peak.toFixed(1)} bar · ${b.w[len - 1].toFixed(1)} g out`;
+  })();
   // Phase chip display. Trust the raw machine state in almost every
   // case — the firmware's own "brewing" / "idle" / "Pressure Hold" /
   // "Preinfusion" etc. strings are what the operator expects to see,
@@ -345,7 +355,8 @@ export default function LivePage() {
             )}
           </h2>
           <span className="text-xs text-neutral-500">
-            profile time {displayProfileSeconds.toFixed(1)}s
+            {derivedFacts ? `${derivedFacts} · ` : ""}
+            {displayProfileSeconds.toFixed(1)}s
           </span>
         </div>
         {hasSamples ? (
