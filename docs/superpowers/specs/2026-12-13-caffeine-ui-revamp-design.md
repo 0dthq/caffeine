@@ -333,6 +333,15 @@ settled as builder calls — recorded here so they can be checked:
     / text `#F6A04A`; light fill `#C8742A` / text `#FFFFFF`
   - radii — card 16, inner 12; card shadow — dark `0 2px 10px rgba(0,0,0,.45)`,
     light `0 2px 10px rgba(120,80,40,.07)`. Keep Geist; keep existing type scalars.
+  - **AA tuning (ruling, Task 1).** The light hexes above were placeholder
+    targets; several failed the ≥4.5:1 AA that the Global Constraints require,
+    so they were darkened in light mode to pass: `textSecondary` → `#6E5A49`,
+    `textTertiary` → `#7D5F47`, `chartFlow` → `#2C7893`, `chartWeight` →
+    `#3F7D2E` (dark-mode values unchanged). The **committed
+    `ios/Design/tokens.json` is now the authoritative source for exact hexes**
+    (drift-tested against `ThemeTokens.swift`); this list documents intent. The
+    web (Task 2) must use these AA-tuned light values, not the originals, for
+    text/chart colours.
 - **Stage shading data (§5.6-2):** use the per-shot `profileJSON` snapshot that
   `ShotRecord` already stores (so edited/deleted profiles don’t break historical
   shots — no data-model change, non-goal respected). If `ShotSample` carries a
