@@ -9,8 +9,8 @@
 Live shot charts · AI analysis · coach suggestions · shot-to-shot compare · scheduled preheats · Web Push · installable PWA.
 Single container, SQLite-backed, everything stays on your LAN.
 
-[![Build](https://github.com/apohor/caffeine/actions/workflows/build.yml/badge.svg)](https://github.com/apohor/caffeine/actions/workflows/build.yml)
-[![GHCR](https://img.shields.io/badge/ghcr.io-caffeine-blue?logo=docker)](https://github.com/apohor/caffeine/pkgs/container/caffeine)
+[![Build](https://github.com/0dthq/caffeine/actions/workflows/build.yml/badge.svg)](https://github.com/0dthq/caffeine/actions/workflows/build.yml)
+[![GHCR](https://img.shields.io/badge/ghcr.io-caffeine-blue?logo=docker)](https://github.com/0dthq/caffeine/pkgs/container/caffeine)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 <img src="docs/screenshots/home.png" alt="Caffeine home dashboard" width="900" />
@@ -165,7 +165,7 @@ docker run -d --name caffeine -p 8080:8080 \
   -v caffeine-data:/data \
   -e MACHINE_URL=http://<your-machine-ip> \
   -e TZ=America/New_York \
-  ghcr.io/apohor/caffeine:latest
+  ghcr.io/0dthq/caffeine:latest
 ```
 
 Open <http://localhost:8080> and head to **Settings** to pick an AI

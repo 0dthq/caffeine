@@ -29,7 +29,7 @@ brew install go node
 Clone:
 
 ```bash
-git clone https://github.com/apohor/caffeine.git
+git clone https://github.com/0dthq/caffeine.git
 cd caffeine
 ```
 
@@ -212,7 +212,7 @@ to GHCR. See
 1. Bump the version in any user-visible places (release notes,
    changelog).
 2. Tag: `git tag vX.Y.Z && git push --tags`.
-3. CI builds and publishes `ghcr.io/apohor/caffeine:vX.Y.Z`,
+3. CI builds and publishes `ghcr.io/0dthq/caffeine:vX.Y.Z`,
    `:X.Y`, and moves `:latest`.
 
 That's it — there is no separate build-and-upload step.

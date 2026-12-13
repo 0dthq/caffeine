@@ -81,7 +81,7 @@ jobs:
       id-token: write   # reserved for future cosign signing
     env:
       REGISTRY: ghcr.io
-      IMAGE_NAME: ${{ github.repository }}  # e.g. apohor/caffeine
+      IMAGE_NAME: ${{ github.repository }}  # e.g. 0dthq/caffeine
     steps:
       - name: Checkout
         uses: actions/checkout@v6

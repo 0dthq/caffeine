@@ -2,7 +2,7 @@
 
 Caffeine ships as a single multi-arch Docker image (`linux/amd64` +
 `linux/arm64`) published to
-[GHCR](https://github.com/apohor/caffeine/pkgs/container/caffeine).
+[GHCR](https://github.com/0dthq/caffeine/pkgs/container/caffeine).
 Any always-on box on the same network as your Meticulous machine will
 work — NAS, Raspberry Pi 4/5, old Mac mini, home server.
 
@@ -39,7 +39,7 @@ docker run -d --name caffeine \
   -e MACHINE_URL=http://<your-machine-ip> \
   -e TZ=America/New_York \
   --restart unless-stopped \
-  ghcr.io/apohor/caffeine:latest
+  ghcr.io/0dthq/caffeine:latest
 ```
 
 Open <http://localhost:8080> (or `http://<host-ip>:8080` from another
@@ -72,7 +72,7 @@ release.
 ```yaml
 services:
   caffeine:
-    image: ghcr.io/apohor/caffeine:latest
+    image: ghcr.io/0dthq/caffeine:latest
     container_name: caffeine
     ports: ["8080:8080"]
     environment:
@@ -182,7 +182,7 @@ reachable over HTTPS. Easiest setups:
 docker compose pull && docker compose up -d
 
 # Bare docker
-docker pull ghcr.io/apohor/caffeine:latest
+docker pull ghcr.io/0dthq/caffeine:latest
 docker rm -f caffeine
 # re-run the same `docker run …` command
 ```
