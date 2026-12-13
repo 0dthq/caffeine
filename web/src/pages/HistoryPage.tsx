@@ -235,7 +235,7 @@ function Sparkline({ points }: { points?: number[] }) {
       className="h-full w-full"
       aria-hidden="true"
     >
-      <path d={d} fill="none" stroke="#34d399" strokeWidth={1.25} strokeLinejoin="round" strokeLinecap="round" />
+      <path d={d} fill="none" stroke="#7FBA6B" strokeWidth={1.25} strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
 }

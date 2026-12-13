@@ -352,15 +352,15 @@ export default function LivePage() {
           <ShotChart
             data={data}
             series={[
-              { label: "Pressure", stroke: "#f97316", scale: "p", unit: "bar" },
-              { label: "Pump flow", stroke: "#38bdf8", scale: "f", unit: "ml/s" },
-              { label: "Yield", stroke: "#22d3ee", scale: "g", unit: "g/s" },
-              { label: "Weight", stroke: "#a3a3a3", scale: "w", unit: "g" },
+              { label: "Pressure", stroke: "#F6A04A", scale: "p", unit: "bar" },
+              { label: "Pump flow", stroke: "#5FB0C9", scale: "f", unit: "ml/s" },
+              { label: "Yield", stroke: "#8FD3E8", scale: "g", unit: "g/s" },
+              { label: "Weight", stroke: "#7FBA6B", scale: "w", unit: "g" },
               // Group temperature — dashed so it's clearly a secondary
               // signal and doesn't compete visually with pressure/flow.
               {
                 label: "Temp",
-                stroke: "#f43f5e",
+                stroke: "#D98C7A",
                 scale: "k",
                 unit: "°C",
                 dash: [6, 4],

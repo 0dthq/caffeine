@@ -150,6 +150,6 @@ input[type="number"] {
 /* Drag-to-zoom selection rectangle: make the filled region visible
    instead of a near-invisible haze. */
 .caffeine-uplot .u-select {
-  background: rgba(56, 189, 248, 0.14) !important;
-  border: 1px solid rgba(56, 189, 248, 0.55) !important;
+  background: rgba(246, 160, 74, 0.14) !important;
+  border: 1px solid rgba(246, 160, 74, 0.55) !important;
 }

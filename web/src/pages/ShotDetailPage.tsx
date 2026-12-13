@@ -162,10 +162,10 @@ function buildChart(samples: ShotSample[]): {
   return {
     data,
     series: [
-      { label: "pressure", stroke: "#f59e0b", scale: "p", unit: "bar" },
-      { label: "pump flow", stroke: "#60a5fa", scale: "f", unit: "ml/s" },
-      { label: "yield", stroke: "#22d3ee", scale: "f", unit: "g/s" },
-      { label: "weight", stroke: "#34d399", scale: "w", unit: "g" },
+      { label: "pressure", stroke: "#F6A04A", scale: "p", unit: "bar" },
+      { label: "pump flow", stroke: "#5FB0C9", scale: "f", unit: "ml/s" },
+      { label: "yield", stroke: "#8FD3E8", scale: "f", unit: "g/s" },
+      { label: "weight", stroke: "#7FBA6B", scale: "w", unit: "g" },
     ],
     scales: {
       x: { time: false },

@@ -76,12 +76,12 @@ export default function ShotChart({ data, series, scales, height = 280, zoomable
           label: "shot time (s)",
           labelSize: 22,
           labelFont: "11px -apple-system, BlinkMacSystemFont, system-ui, sans-serif",
-          stroke: "#737373",
-          grid: { stroke: "#262626" },
-          ticks: { stroke: "#262626" },
+          stroke: "#9A8577",
+          grid: { stroke: "#2A211C" },
+          ticks: { stroke: "#2A211C" },
           values: (_u, splits) => splits.map((v) => v.toFixed(0)),
         },
-        { stroke: "#737373", grid: { stroke: "#262626" }, ticks: { stroke: "#262626" } },
+        { stroke: "#9A8577", grid: { stroke: "#2A211C" }, ticks: { stroke: "#2A211C" } },
       ],
       // Live legend shows the value at the cursor position. uPlot only
       // updates this on cursor move (not on each setData), so it's cheap
@@ -105,8 +105,8 @@ export default function ShotChart({ data, series, scales, height = 280, zoomable
         points: {
           size: 8,
           stroke: (u: uPlot, sIdx: number) =>
-            (u.series[sIdx].stroke as string) || "#fafafa",
-          fill: () => "#0a0a0a",
+            (u.series[sIdx].stroke as string) || "#F2E9E2",
+          fill: () => "#100C0A",
           width: 2,
         },
       },
