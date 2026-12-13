@@ -7,9 +7,9 @@ description: |
 type: application
 version: 0.1.0
 appVersion: "1.1.0"
-home: https://github.com/apohor/caffeine
+home: https://github.com/0dthq/caffeine
 sources:
-  - https://github.com/apohor/caffeine
+  - https://github.com/0dthq/caffeine
 maintainers:
   - name: apohor
 keywords:

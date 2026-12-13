@@ -1,6 +1,6 @@
 image:
-  # Published by build.yml on a vX.Y.Z tag, next to ghcr.io/apohor/caffeine.
-  repository: ghcr.io/apohor/caffeine-coach
+  # Published by build.yml on a vX.Y.Z tag, next to ghcr.io/0dthq/caffeine.
+  repository: ghcr.io/0dthq/caffeine-coach
   # Empty: the chart's appVersion. Pin a version (or a digest via image.digest) in your own values.
   tag: ""
   digest: ""

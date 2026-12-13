@@ -22,7 +22,7 @@
 
 services:
   caffeine:
-    image: ghcr.io/apohor/caffeine:latest
+    image: ghcr.io/0dthq/caffeine:latest
     container_name: caffeine
     restart: always
     # Host networking lets the container reach the Meticulous machine on the

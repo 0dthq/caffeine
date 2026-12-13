@@ -29,8 +29,8 @@ curl http://localhost:8080/healthz
 Then build the iPhone app with `COACH_URL=https://coach.example.com` (the TestFlight workflow reads the `COACH_URL`
 variable of its `testflight` environment).
 
-The image `ghcr.io/apohor/caffeine-coach` is published by `build.yml` on every `vX.Y.Z` tag, beside
-`ghcr.io/apohor/caffeine`. It exists from the first release tag that includes the coach.
+The image `ghcr.io/0dthq/caffeine-coach` is published by `build.yml` on every `vX.Y.Z` tag, beside
+`ghcr.io/0dthq/caffeine`. It exists from the first release tag that includes the coach.
 
 ## Argo CD
 
@@ -43,7 +43,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/apohor/caffeine
+    repoURL: https://github.com/0dthq/caffeine
     targetRevision: main
     path: deploy/helm/caffeine-coach
     helm:
