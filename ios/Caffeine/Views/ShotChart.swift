@@ -313,9 +313,27 @@ struct Sparkline: View {
     let samples: [ShotSample]
 
     var body: some View {
+        if samples.isEmpty {
+            placeholder
+        } else {
+            trace
+        }
+    }
+
+    /// Machine-synced shots can arrive without a trace: a calm baseline and a muted caption instead of an empty chart.
+    private var placeholder: some View {
+        VStack(spacing: 6) {
+            Spacer(minLength: 0)
+            Text("No trace").font(Theme.sans(11)).foregroundStyle(Theme.textTertiary)
+            Capsule().fill(Theme.border).frame(height: 2)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var trace: some View {
         let thin = downsample(samples, limit: 60)
         let wMax = max(thin.map(\.w).max() ?? 0, 1)
-        Chart {
+        return Chart {
             ForEach(Array(thin.enumerated()), id: \.offset) { _, s in
                 LineMark(x: .value("t", s.t), y: .value("g", s.w / wMax), series: .value("s", "w"))
                     .foregroundStyle(ShotSeries.weight.color).lineStyle(StrokeStyle(lineWidth: 2.5)).interpolationMethod(.monotone)

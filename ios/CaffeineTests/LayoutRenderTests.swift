@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import UIKit
 import XCTest
 import CaffeineKit
@@ -74,6 +75,31 @@ final class LayoutRenderTests: XCTestCase {
             let t = Double(i) * 0.5
             return ShotSample(t: t, w: min(40, max(0, (t - 6) * 1.6)), f: t < 6 ? 0.3 : 2.1, p: t < 4 ? t * 2 : 8.5 - (t - 4) * 0.12, temp: 92)
         }
+    }
+
+    func testShotRowSparklineAndPlaceholder() throws {
+        let container = try ModelContainer(for: ShotRecord.self, BeanBag.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let full = ShotRecord(startedAt: Date(), source: .bookoo, name: "Ethiopia · Lungo", profileName: "Lungo", samples: shotSamples)
+        full.rating = 4
+        let empty = ShotRecord(startedAt: Date(), source: .bookoo, name: "Synced shot", profileName: "Lungo", samples: [])
+        container.mainContext.insert(full); container.mainContext.insert(empty)
+        let a = render("shotrow-trace", width: 375) { ShotRow(shot: full) }
+        let b = render("shotrow-empty", width: 375) { ShotRow(shot: empty) }
+        XCTAssertEqual(a.size.width, 375, accuracy: 1)
+        XCTAssertEqual(b.size.width, 375, accuracy: 1)
+        let curve = render("sparkline-trace", width: 300, page: false) { Sparkline(samples: shotSamples).frame(height: 64) }
+        let flat = render("sparkline-empty", width: 300, page: false) { Sparkline(samples: []).frame(height: 64) }
+        XCTAssertGreaterThan(flat.size.height, 0)
+        XCTAssertNotEqual(curve.pngData(), flat.pngData())
+        XCTAssertFalse(isBlank(flat), "the empty case draws a placeholder, not a blank box")
+    }
+
+    private func isBlank(_ image: UIImage) -> Bool {
+        guard let cg = image.cgImage, let data = cg.dataProvider?.data, let p = CFDataGetBytePtr(data) else { return true }
+        let n = CFDataGetLength(data)
+        var i = 3
+        while i < n { if p[i] != 0 { return false }; i += 4 }
+        return true
     }
 
     func testShotDetailGraphWithASelectionAtBothWidths() {
