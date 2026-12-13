@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Settings opens from a gear at the top left of every main screen, as one sheet (as Rivolt opens its Settings).
+/// Settings opens from a gear at the top right of every main screen, as one sheet (as Rivolt opens its Settings).
 private struct SettingsGear: ViewModifier {
     @State private var showing = false
 

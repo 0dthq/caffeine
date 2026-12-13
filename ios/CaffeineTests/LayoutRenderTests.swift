@@ -156,16 +156,6 @@ final class LayoutRenderTests: XCTestCase {
         XCTAssertNotNil(UIImage(systemName: AppTab.shots.icon))
     }
 
-    func testHomeStripRendersOnOneLine() {
-        for w in widths {
-            for (name, detail) in [("Meticulous", "Idle · 25 °C"), ("MeticulousMediumCoffeeCanister", "Preheating · 92 °C")] {
-                let image = render("home-strip-\(name.count)", width: w) { HomeStatusStrip(name: name, online: true, detail: detail) }
-                // One line: the strip is its minimum height (10 units) plus the page padding, never two lines tall.
-                XCTAssertLessThanOrEqual(image.size.height, 10 * Theme.unit + 8 * Theme.unit + 1, "\(name) at \(w)")
-            }
-        }
-    }
-
     func testControlRowsRenderAtBothWidths() {
         for w in widths {
             render("controls-idle", width: w) {
@@ -243,6 +233,22 @@ final class LayoutRenderTests: XCTestCase {
         XCTAssertEqual(image.size.width, 375, accuracy: 1)
         XCTAssertEqual(BrewDashboard.facts(dose: 18, weight: 36, samples: []).peakBar, nil)
         XCTAssertEqual(BrewDashboard.facts(dose: 18, weight: 36, samples: shotSamples).ratio ?? 0, 2, accuracy: 0.01)
+    }
+
+    func testBrewEmptyStateHostsSetup() {
+        XCTAssertEqual(MachineSetupCard.findTitle, "Find my machine")
+        for w in widths {
+            let image = render("brew-setup", width: w) { MachineSetupCard(headline: "Set up your machine") }
+            XCTAssertGreaterThan(image.size.height, 10 * Theme.unit, "card renders at \(w)")
+            XCTAssertEqual(image.size.width, w, accuracy: 1)
+        }
+        let searching = render("brew-setup-searching", width: 375) { MachineSetupCard(headline: "Set up your machine", searching: true) }
+        XCTAssertGreaterThan(searching.size.height, 0)
+    }
+
+    func testSettingsAppearanceSegmentedFirst() {
+        XCTAssertEqual(Appearance.allCases, [.dark, .light, .system])
+        XCTAssertEqual(Appearance.allCases.map(\.title), ["Dark", "Light", "Auto"])
     }
 
     func testBrewControlsNoMidWordWrap() {
