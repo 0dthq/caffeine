@@ -8,11 +8,11 @@ enum ShotSeries: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var color: Color {
         switch self {
-        case .weight: return Theme.accent
+        case .weight: return Theme.chartWeight
         case .yield: return Theme.textSecondary
-        case .flow: return Theme.color(ThemeTokens.away)
-        case .pressure: return Theme.estimate
-        case .temperature: return Theme.critical
+        case .flow: return Theme.chartFlow
+        case .pressure: return Theme.chartPressure
+        case .temperature: return Theme.chartTemp
         }
     }
     var unit: String {
