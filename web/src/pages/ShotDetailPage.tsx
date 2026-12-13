@@ -18,7 +18,29 @@ export default function ShotDetailPage() {
     enabled: !!id,
   });
 
-  const chart = useMemo(() => (data ? buildChart(data.samples) : null), [data]);
+  // Ghost: best sibling shot on the same profile (highest rating, else most
+  // recent), excluding this one. Uses the existing list + shot endpoints.
+  const siblings = useQuery({
+    queryKey: ["shots", "ghost-candidates"],
+    queryFn: () => backend.listShots(200),
+    enabled: !!data?.profile_id,
+  });
+  const ghostId = useMemo(() => {
+    if (!data?.profile_id || !siblings.data) return null;
+    const c = siblings.data.filter((s) => s.profile_id === data.profile_id && s.id !== data.id);
+    c.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.time - a.time);
+    return c[0]?.id ?? null;
+  }, [data, siblings.data]);
+  const ghost = useQuery({
+    queryKey: ["shot", ghostId],
+    queryFn: () => backend.getShot(ghostId!),
+    enabled: !!ghostId,
+  });
+
+  const chart = useMemo(
+    () => (data ? buildChart(data.samples, ghost.data?.samples) : null),
+    [data, ghost.data],
+  );
 
   return (
     <div className="space-y-6">
@@ -100,9 +122,48 @@ function formatHeader(s: Shot): string {
   return parts.join(" · ");
 }
 
-function buildChart(samples: ShotSample[]): {
+// Seconds-from-start axis, same rule as the main chart.
+function sampleXs(samples: ShotSample[]): number[] {
+  const t0p = samples.length ? numOrNaN(samples[0].profile_time) : NaN;
+  const t0t = samples.length ? numOrNaN(samples[0].time) : NaN;
+  return samples.map((s, i) =>
+    !Number.isNaN(t0p)
+      ? (numOrNaN(s.profile_time) - t0p) / 1000
+      : !Number.isNaN(t0t)
+        ? (numOrNaN(s.time) - t0t) / 1000
+        : i,
+  );
+}
+
+// Linear resample of (gx, gy) onto xs; NaN outside the ghost's range.
+function resample(gx: number[], gy: number[], xs: ArrayLike<number>): number[] {
+  const out: number[] = new Array(xs.length);
+  let j = 0;
+  for (let i = 0; i < xs.length; i++) {
+    const x = xs[i];
+    if (!(gx.length > 1) || x < gx[0] || x > gx[gx.length - 1]) {
+      out[i] = NaN;
+      continue;
+    }
+    while (j < gx.length - 2 && gx[j + 1] < x) j++;
+    const dx = gx[j + 1] - gx[j];
+    const t = dx > 0 ? (x - gx[j]) / dx : 0;
+    out[i] = gy[j] + (gy[j + 1] - gy[j]) * t;
+  }
+  return out;
+}
+
+function buildChart(samples: ShotSample[], ghostSamples?: ShotSample[]): {
   data: AlignedData;
-  series: { label: string; stroke: string; scale?: string; unit?: string }[];
+  series: {
+    label: string;
+    stroke: string;
+    scale?: string;
+    unit?: string;
+    dash?: number[];
+    fill?: boolean;
+    width?: number;
+  }[];
   scales: import("uplot").Options["scales"];
   peak: { pressure: number; flow: number; weight: number };
   durationS: number;
@@ -159,14 +220,25 @@ function buildChart(samples: ShotSample[]): {
     Array.from(gravimetric),
     Array.from(weight),
   ];
-  return {
-    data,
-    series: [
-      { label: "pressure", stroke: "#F6A04A", scale: "p", unit: "bar" },
+  const series: ReturnType<typeof buildChart>["series"] = [
+      { label: "pressure", stroke: "#F6A04A", scale: "p", unit: "bar", fill: true, width: 2 },
       { label: "pump flow", stroke: "#5FB0C9", scale: "f", unit: "ml/s" },
       { label: "yield", stroke: "#8FD3E8", scale: "f", unit: "g/s" },
       { label: "weight", stroke: "#7FBA6B", scale: "w", unit: "g" },
-    ],
+  ];
+  if (ghostSamples && ghostSamples.length > 1) {
+    const gx = sampleXs(ghostSamples);
+    const gp = ghostSamples.map((s) => numOrNaN(s.shot?.pressure));
+    const gw = ghostSamples.map((s) => numOrNaN(s.shot?.weight));
+    data.push(resample(gx, gp, x), resample(gx, gw, x));
+    series.push(
+      { label: "ghost pressure", stroke: "#F6A04A66", scale: "p", unit: "bar", dash: [6, 4], width: 1.25 },
+      { label: "ghost weight", stroke: "#7FBA6B66", scale: "w", unit: "g", dash: [6, 4], width: 1.25 },
+    );
+  }
+  return {
+    data,
+    series,
     scales: {
       x: { time: false },
       p: { auto: true },

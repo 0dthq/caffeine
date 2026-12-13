@@ -18,6 +18,10 @@ type Props = {
     precision?: number;
     /** Dash pattern in px, e.g. [6,4] for a dashed line. Undefined = solid. */
     dash?: number[];
+    /** Soft vertical gradient fill under the line (use on one hero series). */
+    fill?: boolean;
+    /** Line width in px. Default 1.5. */
+    width?: number;
   }[];
   /** Optional uPlot scale overrides (y-axis, etc). */
   scales?: Options["scales"];
@@ -27,6 +31,24 @@ type Props = {
    *  on a finished shot, not while data is still streaming in. */
   zoomable?: boolean;
 };
+
+// Vertical gradient from the line colour (faint) to transparent.
+function gradientFill(color: string) {
+  return (u: uPlot) => {
+    const { top, height } = u.bbox;
+    const g = u.ctx.createLinearGradient(0, top, 0, top + height);
+    g.addColorStop(0, hexA(color, 0.28));
+    g.addColorStop(1, hexA(color, 0));
+    return g;
+  };
+}
+
+function hexA(hex: string, a: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
 
 export default function ShotChart({ data, series, scales, height = 280, zoomable = false }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -47,7 +69,10 @@ export default function ShotChart({ data, series, scales, height = 280, zoomable
         return {
           label: s.label,
           stroke: s.stroke,
-          width: 1.5,
+          width: s.width ?? 1.5,
+          // Smooth curve instead of straight segments (matches the app).
+          paths: uPlot.paths.spline!(),
+          fill: s.fill ? gradientFill(s.stroke) : undefined,
           scale: s.scale,
           dash: s.dash,
           // Suppress per-sample dot markers along the line. uPlot otherwise

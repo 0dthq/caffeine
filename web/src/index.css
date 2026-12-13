@@ -153,3 +153,8 @@ input[type="number"] {
   background: rgba(246, 160, 74, 0.14) !important;
   border: 1px solid rgba(246, 160, 74, 0.55) !important;
 }
+
+/* Subtle line glow for the shot graph (static, so Reduce Motion safe). */
+.caffeine-uplot canvas {
+  filter: drop-shadow(0 0 4px rgba(246, 160, 74, 0.28));
+}

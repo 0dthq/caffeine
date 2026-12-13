@@ -352,7 +352,7 @@ export default function LivePage() {
           <ShotChart
             data={data}
             series={[
-              { label: "Pressure", stroke: "#F6A04A", scale: "p", unit: "bar" },
+              { label: "Pressure", stroke: "#F6A04A", scale: "p", unit: "bar", fill: true, width: 2 },
               { label: "Pump flow", stroke: "#5FB0C9", scale: "f", unit: "ml/s" },
               { label: "Yield", stroke: "#8FD3E8", scale: "g", unit: "g/s" },
               { label: "Weight", stroke: "#7FBA6B", scale: "w", unit: "g" },
