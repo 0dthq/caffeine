@@ -1,5 +1,6 @@
 import SwiftUI
 import CaffeineKit
+import UIKit
 
 /// The connected Brew screen: a header with the state and the profile, metric tiles, one primary action and a grid of controls.
 /// It takes plain values so a test can render it at any width.
@@ -9,6 +10,7 @@ struct BrewDashboard: View {
     let samples: [ShotSample]
     let busy: Bool
     let message: String?
+    var dose: Double = 0
     let onAction: (String) -> Void
     let onLoad: (String) -> Void
 
@@ -44,7 +46,7 @@ struct BrewDashboard: View {
             header
             // While brewing, Stop sits right under the header so it never scrolls away below the graph.
             if status.extracting { primaryButton }
-            if !samples.isEmpty { ShotChart(samples: samples, height: status.extracting ? 260 : 300).themeCard() }
+            if !samples.isEmpty { ShotChart(samples: samples, height: status.extracting ? 260 : 300, stages: [], ghost: [], live: status.extracting).themeCard() }
             metrics
             if !status.extracting { primaryButton }
             controlsView
@@ -55,20 +57,24 @@ struct BrewDashboard: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 3 * Theme.unit) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: Theme.unit) {
-                    Text("Meticulous").themeText(.label)
-                    Text(MachinePhase.label(for: status.state ?? "idle"))
-                        .themeText(.title)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-                Spacer(minLength: 2 * Theme.unit)
-                ThemePill(text: "Live", tone: .live, oneLine: true)
-            }
+            BrewStatusStrip(phase: MachinePhase.label(for: status.state ?? "idle"), temp: status.sensors.t, live: true)
             profileRow
         }
         .themeHero(live: status.extracting ? .charging : .none)
+    }
+
+    /// Dose, ratio and peak pressure for the shot in progress; "–" where unknown.
+    static func facts(dose: Double, weight: Double, samples: [ShotSample]) -> BrewFacts {
+        BrewFacts(doseGrams: dose, weight: weight, peakBar: samples.compactMap(\.p).max())
+    }
+
+    /// A light tap for a start, a firmer one for a stop.
+    static func haptic(for action: String) {
+        switch action {
+        case "start": UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        case "stop": UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+        default: break
+        }
     }
 
     private var loadedID: String? {
@@ -107,14 +113,13 @@ struct BrewDashboard: View {
     // MARK: Metrics
 
     private var metrics: some View {
-        VStack(spacing: 2 * Theme.unit) {
+        let facts = Self.facts(dose: dose, weight: status.sensors.w ?? 0, samples: samples)
+        return VStack(spacing: 2 * Theme.unit) {
             ThemeMetricTile(label: "Weight", value: Self.format(status.sensors.w), unit: "g", large: true)
-            // Four equal tiles: monospaced values that shrink a little before they would wrap, so they fit an iPhone SE.
             HStack(spacing: 2 * Theme.unit) {
-                ThemeMetricTile(label: "bar", value: Self.format(status.sensors.p))
-                ThemeMetricTile(label: "ml/s", value: Self.format(status.sensors.f))
-                ThemeMetricTile(label: "g/s", value: Self.format(status.sensors.g))
-                ThemeMetricTile(label: "°C", value: Self.format(status.sensors.t))
+                ThemeMetricTile(label: "Dose", value: Self.format(facts.dose), unit: "g")
+                ThemeMetricTile(label: "Ratio", value: facts.ratio.map { String(format: "1:%.1f", $0) } ?? "–")
+                ThemeMetricTile(label: "Peak", value: Self.format(facts.peakBar), unit: "bar")
             }
         }
     }
@@ -125,7 +130,7 @@ struct BrewDashboard: View {
 
     private var primaryButton: some View {
         let primary = Self.primary(for: status)
-        return Button { onAction(primary.action) } label: { Label(primary.title, systemImage: primary.icon) }
+        return Button { Self.haptic(for: primary.action); onAction(primary.action) } label: { Label(primary.title, systemImage: primary.icon) }
             .buttonStyle(ThemePrimaryButtonStyle(destructive: primary.destructive))
             .disabled(busy)
     }
@@ -142,5 +147,27 @@ struct BrewDashboard: View {
             if let message { Text(message).themeText(.subline) }
             Text("Shots are saved on this phone when they finish.").themeText(.subline)
         }
+    }
+}
+
+/// One line: a dot, the phase, `· temp°`, and the Live pill at the trailing edge. It never wraps.
+struct BrewStatusStrip: View {
+    let phase: String
+    let temp: Double?
+    var live = true
+
+    var body: some View {
+        HStack(spacing: 2 * Theme.unit) {
+            Circle().fill(Theme.accent).frame(width: 2 * Theme.unit, height: 2 * Theme.unit).accessibilityHidden(true)
+            Text(phase + (temp.map { String(format: " · %.0f°", $0) } ?? ""))
+                .themeText(.title)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 2 * Theme.unit)
+            if live { ThemePill(text: "Live", tone: .live, oneLine: true) }
+        }
+        .frame(minHeight: 10 * Theme.unit)
+        .accessibilityElement(children: .combine)
     }
 }

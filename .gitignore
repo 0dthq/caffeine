@@ -37,3 +37,6 @@ internal/web/dist/index.html
 .env
 .env.local
 tmp-data/
+
+# Superpowers scratch (brainstorm mockups + SDD workspace), not tracked
+.superpowers/

@@ -13,41 +13,23 @@ struct BeansView: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(beans) { bean in
-                    Button { editing = bean } label: {
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(bean.name).font(.headline).foregroundStyle(bean.isArchived ? Theme.textSecondary : Theme.textPrimary)
-                                Text([bean.roaster, bean.origin].filter { !$0.isEmpty }.joined(separator: " · "))
-                                    .font(.caption).foregroundStyle(Theme.textSecondary)
-                                if let d = bean.daysOffRoast {
-                                    Text("\(d) days off roast").font(.caption).foregroundStyle(Theme.textSecondary)
-                                }
+                if let active = BeanListOrder.active(in: beans) {
+                    Section { row(active) }
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        .listRowSeparator(.hidden)
+                }
+                let others = BeanListOrder.others(in: beans)
+                if !others.isEmpty {
+                    Section(BeanListOrder.active(in: beans) == nil ? "" : "Other bags") {
+                        ForEach(others) { bean in row(bean) }
+                            .onDelete { idx in
+                                for i in idx { context.delete(others[i]) }
+                                try? context.save()
                             }
-                            Spacer()
-                            if bean.isActive { Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint) }
-                        }
-                    }
-                    .foregroundStyle(.primary)
-                    .swipeActions(edge: .leading) {
-                        if bean.isActive {
-                            Button("Stop using") { bean.isActive = false; try? context.save() }.tint(Theme.estimateFill)
-                        } else {
-                            Button("Use") { makeActive(bean) }.tint(Theme.accentFill)
-                        }
-                    }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button(bean.isArchived ? "Unarchive" : "Archive") {
-                            bean.isArchived.toggle()
-                            if bean.isArchived { bean.isActive = false }
-                            try? context.save()
-                        }.tint(Theme.borderStrong)
+                            .listRowBackground(Theme.card.opacity(0.5))
                     }
                 }
-                .onDelete { idx in
-                    for i in idx { context.delete(beans[i]) }
-                    try? context.save()
-                }.listRowBackground(Theme.card.opacity(0.5))
             }.themeList()
             .overlay {
                 if beans.isEmpty {
@@ -75,10 +57,85 @@ struct BeansView: View {
         }
     }
 
+    @ViewBuilder
+    private func row(_ bean: BeanBag) -> some View {
+        Button { editing = bean } label: {
+            if bean.isActive { ActiveBagCard(bean: bean) } else { BeanRow(bean: bean) }
+        }
+        .buttonStyle(.plain)
+        .swipeActions(edge: .leading) {
+            if bean.isActive {
+                Button("Stop using") { bean.isActive = false; try? context.save() }.tint(Theme.estimateFill)
+            } else {
+                Button("Use") { makeActive(bean) }.tint(Theme.accentFill)
+            }
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button(bean.isArchived ? "Unarchive" : "Archive") {
+                bean.isArchived.toggle()
+                if bean.isArchived { bean.isActive = false }
+                try? context.save()
+            }.tint(Theme.borderStrong)
+        }
+    }
+
     private func makeActive(_ bean: BeanBag) {
         for b in allBeans { b.isActive = false }
         bean.isActive = true
         try? context.save()
+    }
+}
+
+/// Which bag is pinned and which go below it.
+enum BeanListOrder {
+    static func active(in beans: [BeanBag]) -> BeanBag? { beans.first { $0.isActive && !$0.isArchived } }
+    static func others(in beans: [BeanBag]) -> [BeanBag] { beans.filter { $0 !== active(in: beans) } }
+}
+
+/// The bag in use: a highlighted card with an ACTIVE pill, its origin line, roasted-ago, grind and RPM.
+struct ActiveBagCard: View {
+    let bean: BeanBag
+
+    private var originLine: String { [bean.origin, bean.process, bean.roastLevel].filter { !$0.isEmpty }.joined(separator: " · ") }
+    private var grindLine: String {
+        var parts: [String] = []
+        if !bean.defaultGrind.isEmpty { parts.append("Grind \(bean.defaultGrind)") }
+        if let r = bean.defaultGrindRPM { parts.append("\(Int(r)) RPM") }
+        return parts.joined(separator: " · ")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2 * Theme.unit) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(bean.roaster.isEmpty ? bean.name : bean.roaster).themeText(.title, color: Theme.textPrimary)
+                Spacer(minLength: 8)
+                ThemePill(text: "ACTIVE", tone: .live)
+            }
+            if !bean.roaster.isEmpty { Text(bean.name).themeText(.value, color: Theme.textBody) }
+            if !originLine.isEmpty { Text(originLine).themeText(.subline) }
+            if let d = bean.daysOffRoast { Text("Roasted \(d) days ago").themeText(.subline) }
+            if !grindLine.isEmpty { Text(grindLine).themeText(.subline, color: Theme.accent) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .themeCard()
+        .overlay(RoundedRectangle(cornerRadius: Theme.radiusCard, style: .continuous).strokeBorder(Theme.accentFill.opacity(0.6), lineWidth: 1.5))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("active-bag-card")
+    }
+}
+
+/// One of the other bags.
+struct BeanRow: View {
+    let bean: BeanBag
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(bean.name).themeText(.value, color: bean.isArchived ? Theme.textSecondary : Theme.textPrimary)
+            Text([bean.roaster, bean.origin].filter { !$0.isEmpty }.joined(separator: " · ")).themeText(.caption)
+            if let d = bean.daysOffRoast { Text("\(d) days off roast").themeText(.caption) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 

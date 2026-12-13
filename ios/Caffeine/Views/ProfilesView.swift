@@ -18,7 +18,7 @@ struct ProfilesView: View {
                 if let error {
                     Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.estimate) }.listRowBackground(Theme.card.opacity(0.5))
                 }
-                ForEach(profiles) { p in
+                ForEach(ProfileOrder.sorted(profiles, loadedName: machine.status?.loadedProfile)) { p in
                     NavigationLink(value: p) { ProfileRow(profile: p, client: settings.machineClient, isLoaded: isLoaded(p)) }
                         .swipeActions(edge: .leading) {
                             Button("Load") { Task { await load(p) } }.tint(Theme.accentFill)
@@ -55,7 +55,7 @@ struct ProfilesView: View {
         loading = true
         defer { loading = false }
         do {
-            profiles = try await client.profiles().sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            profiles = try await client.profiles()
             error = nil
         } catch {
             self.error = "Couldn't reach the machine. Check it's on and on this Wi-Fi."
@@ -73,26 +73,42 @@ struct ProfilesView: View {
     }
 }
 
+/// Loaded profile first, then the rest by name.
+enum ProfileOrder {
+    static func sorted(_ profiles: [ProfileSummary], loadedName: String?) -> [ProfileSummary] {
+        let byName = profiles.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        guard let loadedName, !loadedName.isEmpty, let i = byName.firstIndex(where: { $0.name == loadedName }) else { return byName }
+        var out = byName
+        out.insert(out.remove(at: i), at: 0)
+        return out
+    }
+}
+
 struct ProfileRow: View {
     let profile: ProfileSummary
     let client: MachineClient?
     let isLoaded: Bool
 
+    private var detail: String {
+        var parts: [String] = []
+        if let n = profile.stageCount { parts.append("\(n) stage\(n == 1 ? "" : "s")") }
+        if let t = profile.temperature { parts.append(String(format: "%.0f°C", t)) }
+        return parts.joined(separator: " · ")
+    }
+
     var body: some View {
-        HStack(spacing: 12) {
-            ProfileArt(profileID: profile.id, imagePath: profile.image, client: client).frame(width: 52, height: 52)
+        HStack(spacing: 3 * Theme.unit) {
+            ProfileArt(profileID: profile.id, imagePath: profile.image, client: client, tintSeed: profile.name).frame(width: 52, height: 52)
             VStack(alignment: .leading, spacing: 2) {
-                Text(profile.name).font(.headline)
-                HStack(spacing: 8) {
-                    if let a = profile.author, !a.isEmpty { Text(a) }
-                    if let t = profile.temperature { Text(String(format: "%.0f °C", t)) }
-                    if let w = profile.finalWeight { Text(String(format: "%.0f g", w)) }
+                HStack(alignment: .firstTextBaseline) {
+                    Text(profile.name).themeText(.value, color: Theme.textPrimary)
+                    Spacer(minLength: 8)
+                    if isLoaded { ThemePill(text: "LOADED", tone: .live) }
                 }
-                .font(.caption).foregroundStyle(Theme.textSecondary)
+                if !detail.isEmpty { Text(detail).themeText(.caption) }
             }
-            Spacer()
-            if isLoaded { Label("Loaded", systemImage: "checkmark.circle.fill").labelStyle(.iconOnly).foregroundStyle(Theme.accent) }
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -102,6 +118,7 @@ struct ProfileArt: View {
     let imagePath: String?
     let client: MachineClient?
     var version = 0
+    var tintSeed = ""
 
     var body: some View {
         Group {
@@ -119,10 +136,17 @@ struct ProfileArt: View {
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 
+    /// A stable coffee-toned colour per profile name.
+    static func tint(_ seed: String) -> Color {
+        guard !seed.isEmpty else { return Theme.border }
+        let h = seed.unicodeScalars.reduce(UInt32(7)) { ($0 &* 31) &+ $1.value }
+        return Color(hue: 0.04 + Double(h % 12) / 12 * 0.10, saturation: 0.55, brightness: 0.55)
+    }
+
     private var placeholder: some View {
         ZStack {
-            Theme.border
-            Image(systemName: "cup.and.saucer").foregroundStyle(Theme.textSecondary)
+            ProfileArt.tint(tintSeed)
+            Image(systemName: "cup.and.saucer").foregroundStyle(.white.opacity(0.85))
         }
     }
 }

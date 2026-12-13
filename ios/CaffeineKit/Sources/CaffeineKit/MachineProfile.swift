@@ -61,9 +61,11 @@ public struct ProfileSummary: Decodable, Hashable, Identifiable, Sendable {
     public var finalWeight: Double?
     /// The machine's own art, e.g. "/api/v1/profile/image/<hash>.png".
     public var image: String?
+    /// How many stages the profile has, when the list carries them.
+    public var stageCount: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, author, temperature, display
+        case id, name, author, temperature, display, stages
         case finalWeight = "final_weight"
     }
 
@@ -82,7 +84,10 @@ public struct ProfileSummary: Decodable, Hashable, Identifiable, Sendable {
         temperature = c.lenientDouble(.temperature)
         finalWeight = c.lenientDouble(.finalWeight)
         image = (try? c.decode(Display.self, forKey: .display))?.image
+        stageCount = (try? c.decode([Stub].self, forKey: .stages))?.count
     }
+
+    private struct Stub: Decodable {}
 }
 
 /// One thing a coach or analysis can change on a profile. The same three the web app applies.

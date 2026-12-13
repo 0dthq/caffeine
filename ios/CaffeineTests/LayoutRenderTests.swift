@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import UIKit
 import XCTest
 import CaffeineKit
@@ -21,12 +22,12 @@ final class LayoutRenderTests: XCTestCase {
     }
 
     @discardableResult
-    private func render<V: View>(_ name: String, width: CGFloat, scale: CGFloat = 2, page: Bool = true, @ViewBuilder _ content: () -> V) -> UIImage {
+    private func render<V: View>(_ name: String, width: CGFloat, scale: CGFloat = 2, page: Bool = true, scheme: ColorScheme = .dark, @ViewBuilder _ content: () -> V) -> UIImage {
         let body = content()
             .padding(page ? 4 * Theme.unit : 0)
             .frame(width: width)
             .background { if page { ThemePageBackground() } }
-            .environment(\.colorScheme, .dark)
+            .environment(\.colorScheme, scheme)
             .environment(\.dynamicTypeSize, .large)
         let r = ImageRenderer(content: body)
         r.scale = scale
@@ -45,7 +46,7 @@ final class LayoutRenderTests: XCTestCase {
 
     private func dashboard(_ s: MachineStatus) -> some View {
         BrewDashboard(status: s, profiles: profiles, samples: s.extracting ? (0..<30).map { ShotSample(t: Double($0) * 0.5, w: Double($0), f: 2, p: 6, temp: 92) } : [],
-                      busy: false, message: nil, onAction: { _ in }, onLoad: { _ in })
+                      busy: false, message: nil, dose: 18, onAction: { _ in }, onLoad: { _ in })
     }
 
     /// The width a one-line `Text` needs at a size, in points.
@@ -74,6 +75,31 @@ final class LayoutRenderTests: XCTestCase {
             let t = Double(i) * 0.5
             return ShotSample(t: t, w: min(40, max(0, (t - 6) * 1.6)), f: t < 6 ? 0.3 : 2.1, p: t < 4 ? t * 2 : 8.5 - (t - 4) * 0.12, temp: 92)
         }
+    }
+
+    func testShotRowSparklineAndPlaceholder() throws {
+        let container = try ModelContainer(for: ShotRecord.self, BeanBag.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let full = ShotRecord(startedAt: Date(), source: .bookoo, name: "Ethiopia · Lungo", profileName: "Lungo", samples: shotSamples)
+        full.rating = 4
+        let empty = ShotRecord(startedAt: Date(), source: .bookoo, name: "Synced shot", profileName: "Lungo", samples: [])
+        container.mainContext.insert(full); container.mainContext.insert(empty)
+        let a = render("shotrow-trace", width: 375) { ShotRow(shot: full) }
+        let b = render("shotrow-empty", width: 375) { ShotRow(shot: empty) }
+        XCTAssertEqual(a.size.width, 375, accuracy: 1)
+        XCTAssertEqual(b.size.width, 375, accuracy: 1)
+        let curve = render("sparkline-trace", width: 300, page: false) { Sparkline(samples: shotSamples).frame(height: 64) }
+        let flat = render("sparkline-empty", width: 300, page: false) { Sparkline(samples: []).frame(height: 64) }
+        XCTAssertGreaterThan(flat.size.height, 0)
+        XCTAssertNotEqual(curve.pngData(), flat.pngData())
+        XCTAssertFalse(isBlank(flat), "the empty case draws a placeholder, not a blank box")
+    }
+
+    private func isBlank(_ image: UIImage) -> Bool {
+        guard let cg = image.cgImage, let data = cg.dataProvider?.data, let p = CFDataGetBytePtr(data) else { return true }
+        let n = CFDataGetLength(data)
+        var i = 3
+        while i < n { if p[i] != 0 { return false }; i += 4 }
+        return true
     }
 
     func testShotDetailGraphWithASelectionAtBothWidths() {
@@ -105,19 +131,29 @@ final class LayoutRenderTests: XCTestCase {
         XCTAssertNil(ShotChart(samples: shotSamples).selectedSample)
     }
 
+    func testShotChartRendersDarkAndLight() {
+        let stages = [StageBand(label: "Pre-infuse", startFraction: 0, endFraction: 0.25, approximate: false),
+                      StageBand(label: "Ramp", startFraction: 0.25, endFraction: 0.5, approximate: true),
+                      StageBand(label: "Hold", startFraction: 0.5, endFraction: 1, approximate: true)]
+        let ghost = shotSamples.map { ShotSample(t: $0.t, w: $0.w * 0.9, f: $0.f, p: $0.p.map { $0 * 0.85 }, temp: $0.temp) }
+        for (name, scheme) in [("dark", ColorScheme.dark), ("light", ColorScheme.light)] {
+            let image = render("shot-chart-\(name)", width: 375, scheme: scheme) {
+                ShotChart(samples: shotSamples, height: 300, stages: stages, ghost: ghost, live: true).themeCard()
+            }
+            XCTAssertNotNil(image.cgImage, name)
+            XCTAssertGreaterThan(image.size.height, 300, name)
+        }
+    }
+
+    func testShotChartAnimatesLiveEdgeSeam() {
+        XCTAssertFalse(ShotChart.animatesLiveEdge(reduceMotion: true, live: true))
+        XCTAssertTrue(ShotChart.animatesLiveEdge(reduceMotion: false, live: true))
+        XCTAssertFalse(ShotChart.animatesLiveEdge(reduceMotion: false, live: false))
+    }
+
     func testShotsTabIconIsTheShotCurve() {
         XCTAssertEqual(AppTab.shots.icon, "chart.xyaxis.line")
         XCTAssertNotNil(UIImage(systemName: AppTab.shots.icon))
-    }
-
-    func testHomeStripRendersOnOneLine() {
-        for w in widths {
-            for (name, detail) in [("Meticulous", "Idle · 25 °C"), ("MeticulousMediumCoffeeCanister", "Preheating · 92 °C")] {
-                let image = render("home-strip-\(name.count)", width: w) { HomeStatusStrip(name: name, online: true, detail: detail) }
-                // One line: the strip is its minimum height (10 units) plus the page padding, never two lines tall.
-                XCTAssertLessThanOrEqual(image.size.height, 10 * Theme.unit + 8 * Theme.unit + 1, "\(name) at \(w)")
-            }
-        }
     }
 
     func testControlRowsRenderAtBothWidths() {
@@ -168,7 +204,7 @@ final class LayoutRenderTests: XCTestCase {
         XCTAssertEqual(BrewDashboard.controls(for: status(extracting: true, weight: 1)).map(\.title), ["Continue"])
         XCTAssertEqual(BrewDashboard.controls(for: status(extracting: false, weight: 1)).filter(\.destructive).map(\.title), ["Reset", "Exit"])
 
-        // The rendered Stop button is filled with the critical colour (dark), Start with the accent button colour.
+        // Stop is a calm tonal brick, not the bright solid critical fill; Start is the accent button colour.
         func fill(_ destructive: Bool) throws -> (Int, Int, Int) {
             let image = render("primary-\(destructive ? "stop" : "start")", width: 300, scale: 1, page: false) {
                 Button { } label: { Label(destructive ? "Stop" : "Start", systemImage: "play") }.buttonStyle(ThemePrimaryButtonStyle(destructive: destructive))
@@ -176,10 +212,54 @@ final class LayoutRenderTests: XCTestCase {
             return try pixel(image, x: 6, y: Int(image.size.height / 2))
         }
         func rgb(_ h: UInt32) -> (Int, Int, Int) { (Int(h >> 16) & 255, Int(h >> 8) & 255, Int(h) & 255) }
+        func dist(_ a: (Int, Int, Int), _ b: (Int, Int, Int)) -> Int { abs(a.0 - b.0) + abs(a.1 - b.1) + abs(a.2 - b.2) }
         let s = try fill(true), a = try fill(false)
         let c = rgb(ThemeTokens.critical.dark.hex), g = rgb(ThemeTokens.accentButton.dark.hex)
-        XCTAssertLessThan(abs(s.0 - c.0) + abs(s.1 - c.1) + abs(s.2 - c.2), 12, "Stop is critical: \(s) vs \(c)")
-        XCTAssertLessThan(abs(a.0 - g.0) + abs(a.1 - g.1) + abs(a.2 - g.2), 12, "Start is the accent button: \(a) vs \(g)")
+        XCTAssertGreaterThan(dist(s, c), 60, "Stop is muted, not the solid critical fill: \(s) vs \(c)")
+        XCTAssertLessThan(dist(a, g), 12, "Start is the accent button: \(a) vs \(g)")
+    }
+
+    // MARK: Brew strip and controls
+
+    func testBrewStripOneLineAtSEWidth() {
+        for w in widths {
+            for name in ["Preheating", "Extracting"] {
+                let image = render("brew-strip", width: w) { BrewStatusStrip(phase: name, temp: 92.4) }
+                // One line: the strip is its minimum height plus the page padding, never two lines tall.
+                XCTAssertLessThanOrEqual(image.size.height, 10 * Theme.unit + 8 * Theme.unit + 1, "\(name) at \(w)")
+            }
+        }
+        let image = render("brew-dashboard-se", width: 375) { dashboard(status(extracting: true, weight: 36.2)) }
+        XCTAssertEqual(image.size.width, 375, accuracy: 1)
+        XCTAssertEqual(BrewDashboard.facts(dose: 18, weight: 36, samples: []).peakBar, nil)
+        XCTAssertEqual(BrewDashboard.facts(dose: 18, weight: 36, samples: shotSamples).ratio ?? 0, 2, accuracy: 0.01)
+    }
+
+    func testBrewEmptyStateHostsSetup() {
+        XCTAssertEqual(MachineSetupCard.findTitle, "Find my machine")
+        for w in widths {
+            let image = render("brew-setup", width: w) { MachineSetupCard(headline: "Set up your machine") }
+            XCTAssertGreaterThan(image.size.height, 10 * Theme.unit, "card renders at \(w)")
+            XCTAssertEqual(image.size.width, w, accuracy: 1)
+        }
+        let searching = render("brew-setup-searching", width: 375) { MachineSetupCard(headline: "Set up your machine", searching: true) }
+        XCTAssertGreaterThan(searching.size.height, 0)
+    }
+
+    func testSettingsAppearanceSegmentedFirst() {
+        XCTAssertEqual(Appearance.allCases, [.dark, .light, .system])
+        XCTAssertEqual(Appearance.allCases.map(\.title), ["Dark", "Light", "Auto"])
+    }
+
+    func testBrewControlsNoMidWordWrap() {
+        for w in widths {
+            let cell = (w - 2 * 4 * Theme.unit - 2 * 2 * Theme.unit) / 3
+            for c in BrewDashboard.controls(for: status(extracting: false, weight: 0)) {
+                let one = render("ctl-ref", width: 200, page: false) { Button { } label: { Label(c.title, systemImage: c.icon) }.buttonStyle(ThemeControlButtonStyle(destructive: c.destructive)) }
+                let fit = render("ctl-fit", width: cell, page: false) { Button { } label: { Label(c.title, systemImage: c.icon) }.buttonStyle(ThemeControlButtonStyle(destructive: c.destructive)) }
+                XCTAssertEqual(fit.size.height, one.size.height, accuracy: 1, "\(c.title) stays on one line at \(w)")
+            }
+        }
     }
 
     private func pixel(_ image: UIImage, x: Int, y: Int) throws -> (Int, Int, Int) {
@@ -191,7 +271,36 @@ final class LayoutRenderTests: XCTestCase {
         return (Int(px[0]), Int(px[1]), Int(px[2]))
     }
 
+    func testBeansActiveBagCard() throws {
+        let container = try ModelContainer(for: ShotRecord.self, BeanBag.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let active = BeanBag(name: "Washed Gesha", roaster: "Onyx", origin: "Ethiopia", process: "Washed", roastLevel: "Light",
+                             roastDate: Calendar.current.date(byAdding: .day, value: -9, to: Date()), isActive: true)
+        active.defaultGrind = "14.5"; active.defaultGrindRPM = 600
+        let other = BeanBag(name: "House", roaster: "Local")
+        container.mainContext.insert(active); container.mainContext.insert(other)
+        XCTAssertTrue(BeanListOrder.active(in: [other, active]) === active)
+        XCTAssertEqual(BeanListOrder.others(in: [other, active]).count, 1)
+        XCTAssertNil(BeanListOrder.active(in: [other]))
+        let card = render("beans-active", width: 375) { ActiveBagCard(bean: active) }
+        let row = render("beans-row", width: 375) { BeanRow(bean: other) }
+        XCTAssertFalse(isBlank(card))
+        XCTAssertGreaterThan(card.size.height, row.size.height)
+        _ = render("beans-active-light", width: 375, scheme: .light) { ActiveBagCard(bean: active) }
+    }
+
+    func testProfilesLoadedPinnedRow() {
+        let ps = [ProfileSummary(id: "a", name: "Alpha"), ProfileSummary(id: "b", name: "Bravo"), ProfileSummary(id: "c", name: "Charlie")]
+        XCTAssertEqual(ProfileOrder.sorted(ps, loadedName: "Charlie").map(\.name), ["Charlie", "Alpha", "Bravo"])
+        XCTAssertEqual(ProfileOrder.sorted(ps, loadedName: nil).map(\.name), ["Alpha", "Bravo", "Charlie"])
+        XCTAssertEqual(ProfileOrder.sorted(ps, loadedName: "Nope").map(\.name), ["Alpha", "Bravo", "Charlie"])
+        let loaded = render("profile-row-loaded", width: 375) { ProfileRow(profile: ps[2], client: nil, isLoaded: true) }
+        let plain = render("profile-row-plain", width: 375) { ProfileRow(profile: ps[2], client: nil, isLoaded: false) }
+        XCTAssertNotEqual(loaded.pngData(), plain.pngData(), "the LOADED pill changes the row")
+        _ = render("profile-row-light", width: 375, scheme: .light) { ProfileRow(profile: ps[2], client: nil, isLoaded: true) }
+    }
+
     func testTabOrderHasBeansThirdProfilesLastAndNoSettings() {
-        XCTAssertEqual(AppTab.allCases.map(\.rawValue), ["Home", "Brew", "Beans", "Shots", "Profiles"])
+        XCTAssertEqual(AppTab.allCases, [.brew, .shots, .beans, .profiles])
+        XCTAssertEqual(AppTab.defaultTab, .brew)
     }
 }

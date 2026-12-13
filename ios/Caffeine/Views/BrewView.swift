@@ -46,7 +46,7 @@ struct BrewView: View {
         switch machine.state {
         case .connected:
             if let s = machine.status {
-                BrewDashboard(status: s, profiles: profiles, samples: machine.liveSamples, busy: busyAction != nil, message: actionMessage,
+                BrewDashboard(status: s, profiles: profiles, samples: machine.liveSamples, busy: busyAction != nil, message: actionMessage, dose: settings.defaultDose,
                               onAction: { action in Task { await run(action) } }, onLoad: { id in Task { await load(id) } })
             } else {
                 notice("Connected. Waiting for the machine…", icon: "antenna.radiowaves.left.and.right")
@@ -54,12 +54,10 @@ struct BrewView: View {
         case .connecting:
             notice("Connecting to \(settings.machineAddress)…", icon: "antenna.radiowaves.left.and.right")
         case let .failed(reason):
-            notice(reason, icon: "exclamationmark.triangle")
+            MachineSetupCard(headline: "Can't reach your machine", detail: reason, searching: finder.isSearching) { Task { await finder.search(attempts: 1) } }
         case .idle:
-            if finder.isSearching {
-                notice("Looking for your machine on this Wi-Fi…", icon: "magnifyingglass")
-            } else if settings.machineURL == nil {
-                notice(finder.message ?? "Find your Meticulous machine in Settings.", icon: "magnifyingglass")
+            if settings.machineURL == nil || finder.isSearching {
+                MachineSetupCard(headline: "Set up your machine", detail: finder.message, searching: finder.isSearching) { Task { await finder.search(attempts: 1) } }
             } else {
                 notice("Not connected", icon: "bolt.horizontal.circle")
             }
@@ -108,14 +106,14 @@ struct BrewView: View {
                         .themeText(.value)
                 }
                 if scale.isBrewing {
-                    ShotChart(samples: scale.recorder.samples)
-                    Button { scale.stopShot() } label: { Label("Stop shot", systemImage: "stop.fill") }
+                    ShotChart(samples: scale.recorder.samples, live: scale.isBrewing)
+                    Button { BrewDashboard.haptic(for: "stop"); scale.stopShot() } label: { Label("Stop shot", systemImage: "stop.fill") }
                         .buttonStyle(ThemePrimaryButtonStyle(destructive: true))
                 } else {
                     HStack(spacing: 2 * Theme.unit) {
                         Button { scale.tare() } label: { Label("Tare", systemImage: "scalemass") }
                             .buttonStyle(ThemeControlButtonStyle())
-                        Button { scale.startShot() } label: { Label("Start shot", systemImage: "play.fill") }
+                        Button { BrewDashboard.haptic(for: "start"); scale.startShot() } label: { Label("Start shot", systemImage: "play.fill") }
                             .buttonStyle(ThemeControlButtonStyle())
                     }
                     Text("The shot starts by itself when coffee reaches the cup, and stops when it ends.").themeText(.subline)
@@ -178,5 +176,30 @@ struct ScalePickerView: View {
             scale.activate()
             if !scale.isConnected { scale.scan() }
         }
+    }
+}
+
+/// The first thing a new user sees: find the machine on this Wi-Fi, or type its address in Settings.
+struct MachineSetupCard: View {
+    static let findTitle = "Find my machine"
+    static let hint = "Or enter its IP address in Settings, from the gear at the top right."
+    let headline: String
+    var detail: String?
+    var searching = false
+    var onFind: () -> Void = {}
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3 * Theme.unit) {
+            Label(headline, systemImage: "cup.and.saucer").themeText(.value, color: Theme.textPrimary)
+            if let detail, !detail.isEmpty, !searching { Text(detail).themeText(.caption) }
+            Button(action: onFind) {
+                Text(searching ? "Looking on this Wi-Fi…" : Self.findTitle)
+            }
+            .buttonStyle(ThemePrimaryButtonStyle())
+            .disabled(searching)
+            Text(Self.hint).themeText(.caption)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .themeCard()
     }
 }

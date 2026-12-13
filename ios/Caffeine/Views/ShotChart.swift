@@ -8,11 +8,11 @@ enum ShotSeries: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var color: Color {
         switch self {
-        case .weight: return Theme.accent
+        case .weight: return Theme.chartWeight
         case .yield: return Theme.textSecondary
-        case .flow: return Theme.color(ThemeTokens.away)
-        case .pressure: return Theme.estimate
-        case .temperature: return Theme.critical
+        case .flow: return Theme.chartFlow
+        case .pressure: return Theme.chartPressure
+        case .temperature: return Theme.chartTemp
         }
     }
     var unit: String {
@@ -59,13 +59,23 @@ struct ShotChart: View {
     var height: CGFloat = 260
     /// Seconds to start with a selection shown (tests and previews); nil starts with none.
     var initialSelection: Double? = nil
+    /// Profile stages drawn as faint bands behind the curves (fractions of the shot's duration). Empty draws none.
+    var stages: [StageBand] = []
+    /// A previous shot drawn as faint dashed pressure and weight lines on the same seconds axis. Empty draws none.
+    var ghost: [ShotSample] = []
+    /// A shot being drawn right now: the newest point gets a glowing endpoint (which only pulses when Reduce Motion is off).
+    var live = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulse = false
     @State private var window: Double = 0
     /// The last moment touched, kept after the finger lifts so the values can be read without covering the graph.
     @State private var shown: Double?
     @State private var hidden: Set<ShotSeries> = []
 
-    init(samples: [ShotSample], zoomable: Bool = false, height: CGFloat = 260, initialSelection: Double? = nil) {
+    init(samples: [ShotSample], zoomable: Bool = false, height: CGFloat = 260, initialSelection: Double? = nil,
+         stages: [StageBand] = [], ghost: [ShotSample] = [], live: Bool = false) {
         self.samples = samples; self.zoomable = zoomable; self.height = height; self.initialSelection = initialSelection
+        self.stages = stages; self.ghost = ghost; self.live = live
         let m = max(samples.map(\.w).max() ?? 0, 1)
         self.weightMax = (m / Self.top).rounded(.up) * Self.top
         _shown = State(initialValue: initialSelection)
@@ -92,6 +102,23 @@ struct ShotChart: View {
         case .temperature: return (raw - tempRange.lowerBound) / (tempRange.upperBound - tempRange.lowerBound) * Self.top
         }
     }
+
+    /// Whether the live endpoint's glow pulses. Reduce Motion keeps it static (the endpoint itself still shows).
+    static func animatesLiveEdge(reduceMotion: Bool, live: Bool) -> Bool { live && !reduceMotion }
+
+    private var duration: Double { max(samples.map(\.t).max() ?? 0, 0.001) }
+
+    /// The ghost's pressure and weight, on the same plot scale as the live lines.
+    private var ghostPoints: [Point] {
+        var out: [Point] = []
+        for (i, s) in downsample(ghost, limit: 200).enumerated() {
+            if let p = s.p, !hidden.contains(.pressure) { out.append(Point(id: i * 2, t: s.t, value: plot(.pressure, p), series: .pressure)) }
+            if !hidden.contains(.weight) { out.append(Point(id: i * 2 + 1, t: s.t, value: plot(.weight, s.w), series: .weight)) }
+        }
+        return out
+    }
+
+    private var liveEnd: ShotSample? { live ? samples.last(where: { $0.p != nil }) ?? samples.last : nil }
 
     private var thin: [ShotSample] { downsample(samples, limit: 300) }
 
@@ -176,13 +203,44 @@ struct ShotChart: View {
         }
     }
 
+    private func startPulse() {
+        if Self.animatesLiveEdge(reduceMotion: reduceMotion, live: live) {
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
+        } else {
+            withAnimation(nil) { pulse = false }
+        }
+    }
+
     @ViewBuilder private var chart: some View {
         let base = Chart {
+            ForEach(Array(stages.enumerated()), id: \.offset) { i, band in
+                RectangleMark(xStart: .value("Stage start", band.startFraction * duration), xEnd: .value("Stage end", band.endFraction * duration))
+                    .foregroundStyle(Theme.accent.opacity(i % 2 == 0 ? 0.08 : 0.14))
+                    .annotation(position: .top, alignment: .leading, spacing: 0) {
+                        Text(band.label).font(Theme.mono(9)).foregroundStyle(Theme.textTertiary).lineLimit(1).minimumScaleFactor(0.6)
+                    }
+            }
+            ForEach(ghostPoints) { p in
+                LineMark(x: .value("Seconds", p.t), y: .value("Value", p.value), series: .value("Series", "Ghost " + p.series.rawValue))
+                    .foregroundStyle(p.series.color.opacity(0.35))
+                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                    .interpolationMethod(.monotone)
+            }
             ForEach(points) { p in
                 LineMark(x: .value("Seconds", p.t), y: .value("Value", p.value), series: .value("Series", p.series.rawValue))
                     .foregroundStyle(p.series.color)
                     .lineStyle(StrokeStyle(lineWidth: p.series == .weight ? 3 : 2, dash: p.series == .temperature ? [4, 3] : []))
                     .interpolationMethod(.monotone)
+            }
+            if let e = liveEnd, !hidden.contains(.pressure) {
+                let y = plot(.pressure, e.p ?? 0)
+                PointMark(x: .value("Seconds", e.t), y: .value("Value", y))
+                    .symbolSize(pulse ? 520 : 300)
+                    .foregroundStyle(ShotSeries.pressure.color.opacity(pulse ? 0.18 : 0.30))
+                PointMark(x: .value("Seconds", e.t), y: .value("Value", y))
+                    .symbolSize(60)
+                    .foregroundStyle(ShotSeries.pressure.color)
+                    .shadow(color: ShotSeries.pressure.color.opacity(0.9), radius: 6)
             }
             if let s = selectedSample {
                 RuleMark(x: .value("Selected", s.t))
@@ -224,6 +282,9 @@ struct ShotChart: View {
         .chartXAxis { AxisMarks { _ in AxisGridLine().foregroundStyle(Theme.border); AxisValueLabel().foregroundStyle(Theme.textTertiary) } }
         .frame(height: height)
         .accessibilityLabel("Shot graph")
+        .onAppear { startPulse() }
+        .onChange(of: reduceMotion) { _, _ in startPulse() }
+        .onChange(of: live) { _, _ in startPulse() }
         if zoomable, window > 0 {
             base.chartScrollableAxes(.horizontal).chartXVisibleDomain(length: window)
         } else {
@@ -252,9 +313,27 @@ struct Sparkline: View {
     let samples: [ShotSample]
 
     var body: some View {
+        if samples.isEmpty {
+            placeholder
+        } else {
+            trace
+        }
+    }
+
+    /// Machine-synced shots can arrive without a trace: a calm baseline and a muted caption instead of an empty chart.
+    private var placeholder: some View {
+        VStack(spacing: 6) {
+            Spacer(minLength: 0)
+            Text("No trace").font(Theme.sans(11)).foregroundStyle(Theme.textTertiary)
+            Capsule().fill(Theme.border).frame(height: 2)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var trace: some View {
         let thin = downsample(samples, limit: 60)
         let wMax = max(thin.map(\.w).max() ?? 0, 1)
-        Chart {
+        return Chart {
             ForEach(Array(thin.enumerated()), id: \.offset) { _, s in
                 LineMark(x: .value("t", s.t), y: .value("g", s.w / wMax), series: .value("s", "w"))
                     .foregroundStyle(ShotSeries.weight.color).lineStyle(StrokeStyle(lineWidth: 2.5)).interpolationMethod(.monotone)

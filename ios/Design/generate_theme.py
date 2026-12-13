@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Generates ios/Caffeine/Theme/ThemeTokens.swift from ios/design/tokens.json.
+"""Generates ios/Caffeine/Theme/ThemeTokens.swift from ios/Design/tokens.json.
 
-tokens.json is generated from the web CSS (see ios/design/README.md); this turns it into Swift constants so no colour
-or size is typed twice. Run from the repo root after a deliberate web change:
+tokens.json is hand-authored (the Caffeine coffee palette); this turns it into Swift constants so no colour
+or size is typed twice. Run from the repo root after editing tokens.json:
 
-    python3 ios/design/generate_theme.py
+    python3 ios/Design/generate_theme.py
 
 ThemeTokensTests fails when the committed Swift and tokens.json disagree.
 """
@@ -35,8 +35,8 @@ def pair(v: dict) -> str:
 
 
 lines = [
-    "// Generated from ios/design/tokens.json by ios/design/generate_theme.py. Do not edit by hand:",
-    "// change the web, regenerate tokens.json, then run the script. ThemeTokensTests checks the two agree.",
+    "// Generated from ios/Design/tokens.json by ios/Design/generate_theme.py. Do not edit by hand:",
+    "// edit tokens.json, then run the script. ThemeTokensTests checks the two agree.",
     "import Foundation",
     "",
     "enum ThemeTokens {",

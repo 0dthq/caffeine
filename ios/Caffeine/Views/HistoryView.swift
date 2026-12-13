@@ -43,9 +43,9 @@ struct ShotRow: View {
         let m = shot.metrics
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(shot.name).font(.headline)
+                Text(shot.name).font(Theme.sans(17, .semibold, relativeTo: .headline)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                 Spacer()
-                if let r = shot.rating { Text(String(repeating: "★", count: r)).foregroundStyle(Theme.estimate) }
+                if let r = shot.rating { Text(String(repeating: "★", count: r)).font(Theme.sans(13, .medium, relativeTo: .caption)).foregroundStyle(Theme.accent) }
             }
             HStack(spacing: 12) {
                 Text(shot.startedAt, format: .dateTime.month().day().hour().minute())
@@ -53,8 +53,9 @@ struct ShotRow: View {
                 if let p = m.peakPressure { Text(String(format: "%.1f bar", p)) }
                 Text(shot.source.displayName)
             }
-            .font(.caption)
+            .font(Theme.mono(12, .medium, relativeTo: .caption))
             .foregroundStyle(Theme.textSecondary)
+            .lineLimit(1).minimumScaleFactor(0.8)
             Sparkline(samples: shot.samples).frame(height: 64).padding(.top, 2)
         }
     }
@@ -81,7 +82,9 @@ struct ShotDetailView: View {
         @Bindable var coach = coach
         Form {
             Section {
-                ShotChart(samples: shot.samples, zoomable: true, height: 340)
+                ShotChart(samples: shot.samples, zoomable: true, height: 340,
+                          stages: stageBands(profileJSON: shot.profileJSON, samples: shot.samples),
+                          ghost: ghostShot(for: shot.profileName, in: allShots, excluding: shot)?.samples ?? [])
                 MetricsRow(metrics: shot.metrics, dose: shot.doseGrams)
                 LabeledContent("Peak flow", value: String(format: "%.1f g/s", shot.metrics.peakFlow))
                 if let d = shot.metrics.firstDrip { LabeledContent("First drip", value: String(format: "%.0f s", d)) }

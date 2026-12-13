@@ -35,13 +35,14 @@ struct ThemeStackedLabelStyle: LabelStyle {
             configuration.title
                 .font(Theme.sans(ThemeTokens.typeValue, .medium, relativeTo: .body))
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(0.6)
                 .allowsTightening(true)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
 
-/// A big solid action: the accent button, or the critical colour for a stop. Full width, one line.
+/// A big solid action: the accent button, or a calm tonal brick for a stop (smaller, so it never shouts). Full width, one line.
 struct ThemePrimaryButtonStyle: ButtonStyle {
     var destructive = false
 
@@ -53,16 +54,26 @@ struct ThemePrimaryButtonStyle: ButtonStyle {
         @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
-            configuration.label
-                .font(Theme.sans(ThemeTokens.typeHeadline, .semibold, relativeTo: .headline))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .foregroundStyle(isEnabled ? (destructive ? Theme.onAccentPill : Color.white) : Theme.textTertiary)
-                .frame(maxWidth: .infinity, minHeight: 14 * Theme.unit)
-                .background(
-                    isEnabled ? (destructive ? Theme.critical : Theme.accentButton).opacity(configuration.isPressed ? 0.85 : 1) : Theme.border,
-                    in: RoundedRectangle(cornerRadius: Theme.radiusInner, style: .continuous)
-                )
+            let shape = RoundedRectangle(cornerRadius: Theme.radiusInner, style: .continuous)
+            if destructive {
+                configuration.label
+                    .font(Theme.sans(ThemeTokens.typeValue, .semibold, relativeTo: .body))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .foregroundStyle(isEnabled ? Theme.critical : Theme.textTertiary)
+                    .frame(maxWidth: .infinity, minHeight: 11 * Theme.unit)
+                    .background(isEnabled ? Theme.criticalFill.opacity(configuration.isPressed ? 0.7 : 1) : Theme.border, in: shape)
+                    .overlay(shape.strokeBorder(isEnabled ? Theme.criticalBorder : Theme.border, lineWidth: 1))
+                    .contentShape(shape)
+            } else {
+                configuration.label
+                    .font(Theme.sans(ThemeTokens.typeHeadline, .semibold, relativeTo: .headline))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .foregroundStyle(isEnabled ? Color.white : Theme.textTertiary)
+                    .frame(maxWidth: .infinity, minHeight: 14 * Theme.unit)
+                    .background(isEnabled ? Theme.accentButton.opacity(configuration.isPressed ? 0.85 : 1) : Theme.border, in: shape)
+            }
         }
     }
 }

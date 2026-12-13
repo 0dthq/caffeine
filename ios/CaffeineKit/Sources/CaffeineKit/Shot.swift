@@ -79,7 +79,8 @@ public struct ShotMetrics: Equatable, Sendable {
 
 /// Thins a trace to at most `limit` points, keeping the first and last, so a long shot stays small to store and send.
 public func downsample(_ samples: [ShotSample], limit: Int) -> [ShotSample] {
-    guard limit >= 2, samples.count > limit else { return samples }
+    guard samples.count > limit else { return samples }
+    guard limit >= 2 else { return limit == 1 ? Array(samples.prefix(1)) : [] }
     let step = Double(samples.count - 1) / Double(limit - 1)
     return (0..<limit).map { samples[Int((Double($0) * step).rounded())] }
 }

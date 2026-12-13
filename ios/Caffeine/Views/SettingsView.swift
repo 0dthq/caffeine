@@ -1,5 +1,7 @@
 import SwiftUI
 import StoreKit
+import SwiftData
+import CaffeineKit
 
 struct SettingsView: View {
     @Environment(AppSettings.self) private var settings
@@ -8,6 +10,10 @@ struct SettingsView: View {
     @Environment(ScaleManager.self) private var scale
     @Environment(ProStore.self) private var store
     @Environment(CoachModel.self) private var coach
+    @Environment(\.modelContext) private var context
+    @Query private var shots: [ShotRecord]
+    @State private var profileCount: Int?
+    @State private var syncing = false
     @State private var showPaywall = false
     @Environment(\.dismiss) private var dismissSettings
 
@@ -23,7 +29,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Appearance")
                 } footer: {
-                    Text("Dark is the default. System follows the phone's setting.")
+                    Text("Dark is the default. Auto follows the phone's setting.")
                 }.listRowBackground(Theme.card.opacity(0.5))
                 Section {
                     if let name = settings.machineName, settings.machineSerial != nil {
@@ -69,6 +75,22 @@ struct SettingsView: View {
                     Text("Meticulous machine")
                 } footer: {
                     Text("Caffeine finds the machine on your Wi-Fi by itself. The phone talks to it directly. Caffeine works with Meticulous machines and isn't made by Meticulous.")
+                }.listRowBackground(Theme.card.opacity(0.5))
+
+                Section {
+                    LabeledContent("Profiles", value: profileCount.map(String.init) ?? "–")
+                    LabeledContent("Shots on this phone", value: "\(shots.count)")
+                    LabeledContent("Last sync") {
+                        if let d = settings.lastHistorySync { Text(d, style: .relative).foregroundStyle(Theme.textSecondary) + Text(" ago").foregroundStyle(Theme.textSecondary) } else { Text("Never").foregroundStyle(Theme.textSecondary) }
+                    }
+                    Button { Task { await syncNow() } } label: {
+                        if syncing { ProgressView() } else { Label("Sync shots from the machine", systemImage: "arrow.triangle.2.circlepath") }
+                    }
+                    .disabled(syncing || settings.machineClient == nil || machine.state != .connected)
+                } header: {
+                    Text("Your shots")
+                } footer: {
+                    if let m = settings.historySyncMessage { Text(m) }
                 }.listRowBackground(Theme.card.opacity(0.5))
 
                 Section {
@@ -119,7 +141,18 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismissSettings() } } }
             .sheet(isPresented: $showPaywall) { PaywallView() }
+            .task(id: machine.state == .connected) {
+                guard machine.state == .connected, let c = settings.machineClient else { return }
+                profileCount = (try? await c.profiles())?.count
+            }
         }
+    }
+
+    private func syncNow() async {
+        guard let client = settings.machineClient else { return }
+        syncing = true
+        defer { syncing = false }
+        await ShotSaver(context: context, settings: settings).syncHistory(from: client)
     }
 }
 
