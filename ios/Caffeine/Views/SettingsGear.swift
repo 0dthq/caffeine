@@ -7,7 +7,7 @@ private struct SettingsGear: ViewModifier {
     func body(content: Content) -> some View {
         content
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Settings", systemImage: "gearshape") { showing = true }
                         .labelStyle(.iconOnly)
                         .accessibilityIdentifier("settings-gear")

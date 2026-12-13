@@ -212,6 +212,7 @@ final class LayoutRenderTests: XCTestCase {
     }
 
     func testTabOrderHasBeansThirdProfilesLastAndNoSettings() {
-        XCTAssertEqual(AppTab.allCases.map(\.rawValue), ["Home", "Brew", "Beans", "Shots", "Profiles"])
+        XCTAssertEqual(AppTab.allCases, [.brew, .shots, .beans, .profiles])
+        XCTAssertEqual(AppTab.defaultTab, .brew)
     }
 }

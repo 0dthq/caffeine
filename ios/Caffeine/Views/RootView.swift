@@ -14,19 +14,17 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// The shot just finished, shown right away so the user can rate it.
     @State private var justFinished: ShotRecord?
-    @State private var tab: AppTab = .home
+    @State private var tab: AppTab = AppTab.defaultTab
 
     var body: some View {
         @Bindable var coach = coach
         TabView(selection: $tab) {
-            HomeView(openBrew: { tab = .brew })
-                .tabItem { AppTab.home.label }.tag(AppTab.home)
             BrewView(justFinished: $justFinished)
                 .tabItem { AppTab.brew.label }.tag(AppTab.brew)
-            BeansView()
-                .tabItem { AppTab.beans.label }.tag(AppTab.beans)
             HistoryView()
                 .tabItem { AppTab.shots.label }.tag(AppTab.shots)
+            BeansView()
+                .tabItem { AppTab.beans.label }.tag(AppTab.beans)
             ProfilesView()
                 .tabItem { AppTab.profiles.label }.tag(AppTab.profiles)
         }
@@ -108,13 +106,13 @@ struct RootView: View {
 
 /// The tabs, in the order of the tab bar. Settings is not a tab: it opens from the gear on each of them.
 enum AppTab: String, CaseIterable, Hashable {
-    case home = "Home", brew = "Brew", beans = "Beans", shots = "Shots", profiles = "Profiles"
+    case brew = "Brew", shots = "Shots", beans = "Beans", profiles = "Profiles"
+    static let defaultTab: AppTab = .brew
     var icon: String {
         switch self {
-        case .home: return "house"
         case .brew: return "cup.and.saucer"
-        case .beans: return "leaf"
         case .shots: return "chart.xyaxis.line"
+        case .beans: return "leaf"
         case .profiles: return "slider.horizontal.3"
         }
     }
