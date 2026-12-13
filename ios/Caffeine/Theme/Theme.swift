@@ -165,7 +165,7 @@ enum Appearance: String, CaseIterable, Identifiable {
         switch self {
         case .dark: return "Dark"
         case .light: return "Light"
-        case .system: return "System"
+        case .system: return "Auto"
         }
     }
     var colorScheme: ColorScheme? {
