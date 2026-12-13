@@ -29,8 +29,8 @@ enum Theme {
     static let textSecondary = color(ThemeTokens.textSecondary)
     static let textTertiary = color(ThemeTokens.textTertiary)
     static let accent = color(ThemeTokens.accent)
-    /// Text on a filled accent pill (the demo's Pro tag): 12.6:1 on the dark accent, 6.7:1 white on the light one.
-    static let onAccentPill = color(ThemeTokens.Pair(dark: ThemeTokens.Rgba(0x0B0F15, 1), light: ThemeTokens.Rgba(0xFFFFFF, 1)))
+    /// Text on a filled amber accent pill: dark coffee ink, about 8.8:1 on the dark accent and 5:1 on the light one.
+    static let onAccentPill = color(ThemeTokens.Pair(dark: ThemeTokens.Rgba(0x1A0F08, 1), light: ThemeTokens.Rgba(0x1A0F08, 1)))
     static let accentFill = color(ThemeTokens.accentFill)
     static let accentButton = color(ThemeTokens.accentButton)
     static let estimate = color(ThemeTokens.estimate)

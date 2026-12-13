@@ -46,7 +46,7 @@ struct BrewView: View {
         switch machine.state {
         case .connected:
             if let s = machine.status {
-                BrewDashboard(status: s, profiles: profiles, samples: machine.liveSamples, busy: busyAction != nil, message: actionMessage,
+                BrewDashboard(status: s, profiles: profiles, samples: machine.liveSamples, busy: busyAction != nil, message: actionMessage, dose: settings.defaultDose,
                               onAction: { action in Task { await run(action) } }, onLoad: { id in Task { await load(id) } })
             } else {
                 notice("Connected. Waiting for the machine…", icon: "antenna.radiowaves.left.and.right")
@@ -108,14 +108,14 @@ struct BrewView: View {
                         .themeText(.value)
                 }
                 if scale.isBrewing {
-                    ShotChart(samples: scale.recorder.samples)
-                    Button { scale.stopShot() } label: { Label("Stop shot", systemImage: "stop.fill") }
+                    ShotChart(samples: scale.recorder.samples, live: scale.isBrewing)
+                    Button { BrewDashboard.haptic(for: "stop"); scale.stopShot() } label: { Label("Stop shot", systemImage: "stop.fill") }
                         .buttonStyle(ThemePrimaryButtonStyle(destructive: true))
                 } else {
                     HStack(spacing: 2 * Theme.unit) {
                         Button { scale.tare() } label: { Label("Tare", systemImage: "scalemass") }
                             .buttonStyle(ThemeControlButtonStyle())
-                        Button { scale.startShot() } label: { Label("Start shot", systemImage: "play.fill") }
+                        Button { BrewDashboard.haptic(for: "start"); scale.startShot() } label: { Label("Start shot", systemImage: "play.fill") }
                             .buttonStyle(ThemeControlButtonStyle())
                     }
                     Text("The shot starts by itself when coffee reaches the cup, and stops when it ends.").themeText(.subline)
