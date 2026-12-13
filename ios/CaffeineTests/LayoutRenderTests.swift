@@ -21,12 +21,12 @@ final class LayoutRenderTests: XCTestCase {
     }
 
     @discardableResult
-    private func render<V: View>(_ name: String, width: CGFloat, scale: CGFloat = 2, page: Bool = true, @ViewBuilder _ content: () -> V) -> UIImage {
+    private func render<V: View>(_ name: String, width: CGFloat, scale: CGFloat = 2, page: Bool = true, scheme: ColorScheme = .dark, @ViewBuilder _ content: () -> V) -> UIImage {
         let body = content()
             .padding(page ? 4 * Theme.unit : 0)
             .frame(width: width)
             .background { if page { ThemePageBackground() } }
-            .environment(\.colorScheme, .dark)
+            .environment(\.colorScheme, scheme)
             .environment(\.dynamicTypeSize, .large)
         let r = ImageRenderer(content: body)
         r.scale = scale
@@ -103,6 +103,26 @@ final class LayoutRenderTests: XCTestCase {
         let chart = ShotChart(samples: shotSamples, initialSelection: 15.2)
         XCTAssertEqual(chart.selectedSample?.t, 15.0)
         XCTAssertNil(ShotChart(samples: shotSamples).selectedSample)
+    }
+
+    func testShotChartRendersDarkAndLight() {
+        let stages = [StageBand(label: "Pre-infuse", startFraction: 0, endFraction: 0.25, approximate: false),
+                      StageBand(label: "Ramp", startFraction: 0.25, endFraction: 0.5, approximate: true),
+                      StageBand(label: "Hold", startFraction: 0.5, endFraction: 1, approximate: true)]
+        let ghost = shotSamples.map { ShotSample(t: $0.t, w: $0.w * 0.9, f: $0.f, p: $0.p.map { $0 * 0.85 }, temp: $0.temp) }
+        for (name, scheme) in [("dark", ColorScheme.dark), ("light", ColorScheme.light)] {
+            let image = render("shot-chart-\(name)", width: 375, scheme: scheme) {
+                ShotChart(samples: shotSamples, height: 300, stages: stages, ghost: ghost, live: true).themeCard()
+            }
+            XCTAssertNotNil(image.cgImage, name)
+            XCTAssertGreaterThan(image.size.height, 300, name)
+        }
+    }
+
+    func testShotChartAnimatesLiveEdgeSeam() {
+        XCTAssertFalse(ShotChart.animatesLiveEdge(reduceMotion: true, live: true))
+        XCTAssertTrue(ShotChart.animatesLiveEdge(reduceMotion: false, live: true))
+        XCTAssertFalse(ShotChart.animatesLiveEdge(reduceMotion: false, live: false))
     }
 
     func testShotsTabIconIsTheShotCurve() {
