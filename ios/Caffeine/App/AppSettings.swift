@@ -27,6 +27,12 @@ final class AppSettings {
     /// When the app last sent "preheat" (the machine itself does not say), for the Preheating badge.
     var lastPreheatSent: Date? { didSet { defaults.set(lastPreheatSent, forKey: "lastPreheatSent") } }
 
+    /// The profiles last fetched from the machine, so the Profiles tab still lists them when the machine is off (a smart outlet
+    /// on a schedule, say) instead of falling empty.
+    var cachedProfiles: [ProfileSummary] {
+        didSet { defaults.set(try? JSONEncoder().encode(cachedProfiles.map(CachedProfile.init)), forKey: "cachedProfiles") }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         // Empty: not set up yet, so the app searches the Wi-Fi for the machine (see MachineFinder).
@@ -40,6 +46,11 @@ final class AppSettings {
         appearance = defaults.string(forKey: "appearance").flatMap(Appearance.init(rawValue:)) ?? .dark
         lastHistorySync = defaults.object(forKey: "lastHistorySync") as? Date
         lastPreheatSent = defaults.object(forKey: "lastPreheatSent") as? Date
+        if let data = defaults.data(forKey: "cachedProfiles"), let arr = try? JSONDecoder().decode([CachedProfile].self, from: data) {
+            cachedProfiles = arr.map(\.summary)
+        } else {
+            cachedProfiles = []
+        }
     }
 
     /// Whether the app may look for the machine by itself and replace the address: nothing set, the old default "meticulous.local"
@@ -78,5 +89,26 @@ final class AppSettings {
         guard let s = Bundle.main.object(forInfoDictionaryKey: "CaffeineCoachURL") as? String,
               !s.isEmpty, let url = URL(string: s), url.scheme == "https" else { return nil }
         return url
+    }
+}
+
+/// A profile summary flattened for on-disk caching. `ProfileSummary` decodes the machine's own JSON shape, so it is not round-trippable;
+/// this stores just the fields the list needs and rebuilds a summary from them.
+private struct CachedProfile: Codable {
+    var id: String, name: String
+    var author: String?
+    var temperature: Double?, finalWeight: Double?
+    var image: String?
+    var stageCount: Int?
+
+    init(_ p: ProfileSummary) {
+        id = p.id; name = p.name; author = p.author; temperature = p.temperature
+        finalWeight = p.finalWeight; image = p.image; stageCount = p.stageCount
+    }
+
+    var summary: ProfileSummary {
+        var p = ProfileSummary(id: id, name: name, author: author, temperature: temperature, finalWeight: finalWeight, image: image)
+        p.stageCount = stageCount
+        return p
     }
 }

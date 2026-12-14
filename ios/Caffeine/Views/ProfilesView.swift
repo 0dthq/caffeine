@@ -9,19 +9,23 @@ struct ProfilesView: View {
     @State private var profiles: [ProfileSummary] = []
     @State private var loading = false
     @State private var error: String?
+    @State private var offline = false
     @State private var importing = false
     @State private var loadingID: String?
 
     var body: some View {
         NavigationStack {
             List {
-                if let error {
+                if offline && !profiles.isEmpty {
+                    Section { Label("Machine offline — showing your last synced profiles.", systemImage: "wifi.slash").foregroundStyle(Theme.textSecondary) }
+                        .listRowBackground(Theme.card.opacity(0.5))
+                } else if let error {
                     Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.estimate) }.listRowBackground(Theme.card.opacity(0.5))
                 }
                 ForEach(ProfileOrder.sorted(profiles, loadedName: machine.status?.loadedProfile)) { p in
                     NavigationLink(value: p) { ProfileRow(profile: p, client: settings.machineClient, isLoaded: isLoaded(p)) }
                         .swipeActions(edge: .leading) {
-                            Button("Load") { Task { await load(p) } }.tint(Theme.accentFill)
+                            Button("Load") { Task { await load(p) } }.tint(Theme.accentFill).disabled(offline)
                         }
                 }.listRowBackground(Theme.card.opacity(0.5))
                 if profiles.isEmpty && !loading && error == nil {
@@ -48,14 +52,20 @@ struct ProfilesView: View {
     }
 
     private func refresh() async {
-        guard let client = settings.machineClient else { profiles = []; return }
+        if profiles.isEmpty { profiles = settings.cachedProfiles }   // show the last synced list at once, before the network
+        guard let client = settings.machineClient else { offline = true; return }
         loading = true
         defer { loading = false }
         do {
-            profiles = try await client.profiles()
+            let fetched = try await client.profiles()
+            profiles = fetched
+            settings.cachedProfiles = fetched
+            offline = false
             error = nil
         } catch {
-            self.error = "Couldn't reach the machine. Check it's on and on this Wi-Fi."
+            offline = true
+            // Keep showing the cached list; only surface the hard error when there is nothing cached to show.
+            self.error = profiles.isEmpty ? "Couldn't reach the machine. Check it's on and on this Wi-Fi." : nil
         }
     }
 

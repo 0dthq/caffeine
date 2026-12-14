@@ -51,6 +51,49 @@ struct ShotReadout: View {
     }
 }
 
+/// Lays out content-sized subviews left to right, wrapping to the next line when the row is full. Used for the stage chips, so each
+/// keeps its full name (never truncated) however many stages a profile has.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > 0, x + s.width > maxWidth { x = 0; y += rowHeight + spacing; rowHeight = 0 }
+            x += s.width + spacing
+            rowHeight = max(rowHeight, s.height)
+        }
+        return CGSize(width: maxWidth.isFinite ? maxWidth : max(0, x - spacing), height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + s.width > bounds.maxX { x = bounds.minX; y += rowHeight + spacing; rowHeight = 0 }
+            v.place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: ProposedViewSize(s))
+            x += s.width + spacing
+            rowHeight = max(rowHeight, s.height)
+        }
+    }
+}
+
+/// A small numbered circle marking a profile stage, shared by the badges on the graph and the chips beneath it.
+struct StageBadge: View {
+    let number: Int
+    let active: Bool
+    var body: some View {
+        Text("\(number)")
+            .font(Theme.mono(10, .semibold))
+            .foregroundStyle(active ? Theme.onAccentPill : Theme.textSecondary)
+            .frame(width: 4.5 * Theme.unit, height: 4.5 * Theme.unit)
+            .background(Circle().fill(active ? Theme.accent : Theme.cardSecondary))
+            .overlay(Circle().strokeBorder(Theme.border, lineWidth: active ? 0 : 1))
+    }
+}
+
 /// The shot graph: large, drag or tap to read the values at that moment, tap a legend chip to hide a line. With `zoomable`, a picker narrows
 /// the window and the chart scrolls (scrubbing then reads the visible part).
 struct ShotChart: View {
@@ -79,6 +122,7 @@ struct ShotChart: View {
         let m = max(samples.map(\.w).max() ?? 0, 1)
         self.weightMax = (m / Self.top).rounded(.up) * Self.top
         _shown = State(initialValue: initialSelection)
+        _hidden = State(initialValue: [.yield])   // the noisy yield trace starts off; its legend chip adds it back
     }
 
     private struct Point: Identifiable {
@@ -153,6 +197,47 @@ struct ShotChart: View {
         return samples.min { abs($0.t - t) < abs($1.t - t) }
     }
 
+    /// Only the pressure line's points, for the gradient area fill under it.
+    private var pressurePoints: [Point] { points.filter { $0.series == .pressure } }
+
+    /// The stage the current selection falls in — lights up its band, its badge, its chip and the readout pill. Nil when nothing is selected.
+    private var selectedStage: Int? { shown.flatMap { stageIndex(at: $0, in: stages, duration: duration) } }
+
+    /// A numbered stage chip per band, wrapping under the graph, so every stage is named in full (never truncated) and tied to its
+    /// numbered badge on the graph. The current stage lights up as the graph is scrubbed.
+    @ViewBuilder private var stageLegend: some View {
+        if !stages.isEmpty {
+            FlowLayout(spacing: 2 * Theme.unit) {
+                ForEach(Array(stages.enumerated()), id: \.offset) { i, band in
+                    let on = selectedStage == i
+                    HStack(spacing: Theme.unit) {
+                        StageBadge(number: i + 1, active: on)
+                        Text(band.label).themeText(.caption, color: on ? Theme.textPrimary : Theme.textSecondary).lineLimit(1).fixedSize()
+                    }
+                    .padding(.horizontal, 2 * Theme.unit).padding(.vertical, Theme.unit)
+                    .background(Capsule().fill(on ? Theme.accent.opacity(0.14) : Color.clear))
+                    .overlay(Capsule().strokeBorder(on ? Theme.accent.opacity(0.5) : Theme.border, lineWidth: 1))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Profile stages: " + stages.map(\.label).joined(separator: ", "))
+        }
+    }
+
+    /// The numbered badges drawn on the graph at each band's start, matching the chips below.
+    @ViewBuilder private func stageBadges(proxy: ChartProxy, geo: GeometryProxy) -> some View {
+        if let frame = proxy.plotFrame {
+            let rect = geo[frame]
+            ForEach(Array(stages.enumerated()), id: \.offset) { i, band in
+                if let x = proxy.position(forX: (band.startFraction + band.endFraction) / 2 * duration) {
+                    StageBadge(number: i + 1, active: selectedStage == i)
+                        .position(x: rect.minX + x, y: rect.minY + 9)
+                }
+            }
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 3 * Theme.unit) {
             if zoomable {
@@ -161,6 +246,7 @@ struct ShotChart: View {
             }
             readout
             chart
+            stageLegend
             legend
         }
     }
@@ -218,22 +304,25 @@ struct ShotChart: View {
         let base = Chart {
             ForEach(Array(stages.enumerated()), id: \.offset) { i, band in
                 RectangleMark(xStart: .value("Stage start", band.startFraction * duration), xEnd: .value("Stage end", band.endFraction * duration))
-                    .foregroundStyle(Theme.accent.opacity(i % 2 == 0 ? 0.08 : 0.14))
-                    .annotation(position: .top, alignment: .leading, spacing: 0) {
-                        Text(band.label).font(Theme.mono(9)).foregroundStyle(Theme.textTertiary).lineLimit(1).minimumScaleFactor(0.6)
-                    }
+                    .foregroundStyle(Theme.accent.opacity(selectedStage == i ? 0.16 : (i % 2 == 0 ? 0.03 : 0.07)))
+            }
+            ForEach(pressurePoints) { p in
+                AreaMark(x: .value("Seconds", p.t), y: .value("Value", p.value))
+                    .foregroundStyle(LinearGradient(colors: [ShotSeries.pressure.color.opacity(0.26), ShotSeries.pressure.color.opacity(0.02)],
+                                                    startPoint: .top, endPoint: .bottom))
+                    .interpolationMethod(.catmullRom)
             }
             ForEach(ghostPoints) { p in
                 LineMark(x: .value("Seconds", p.t), y: .value("Value", p.value), series: .value("Series", "Ghost " + p.series.rawValue))
                     .foregroundStyle(p.series.color.opacity(0.35))
-                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                    .interpolationMethod(.monotone)
+                    .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [5, 4]))
+                    .interpolationMethod(.catmullRom)
             }
             ForEach(points) { p in
                 LineMark(x: .value("Seconds", p.t), y: .value("Value", p.value), series: .value("Series", p.series.rawValue))
                     .foregroundStyle(p.series.color)
-                    .lineStyle(StrokeStyle(lineWidth: p.series == .weight ? 3 : 2, dash: p.series == .temperature ? [4, 3] : []))
-                    .interpolationMethod(.monotone)
+                    .lineStyle(StrokeStyle(lineWidth: p.series == .weight ? 2.6 : 2, lineCap: .round, lineJoin: .round, dash: p.series == .temperature ? [4, 3] : []))
+                    .interpolationMethod(.catmullRom)
             }
             if let e = liveEnd, !hidden.contains(.pressure) {
                 let y = plot(.pressure, e.p ?? 0)
@@ -260,29 +349,29 @@ struct ShotChart: View {
         }
         .chartOverlay { proxy in
             GeometryReader { geo in
-                // A tap reads that moment; touch and hold, then drag, scrubs. Done with UIKit recognizers: a plain swipe fails
-                // them at once, so the page keeps scrolling. While zoomed the chart's own horizontal scroll owns the touch.
-                if window == 0 {
-                    ScrubTouchView { x in
-                        guard let frame = proxy.plotFrame else { return }
-                        if let t: Double = proxy.value(atX: x - geo[frame].origin.x) { shown = t }
+                ZStack(alignment: .topLeading) {
+                    stageBadges(proxy: proxy, geo: geo).allowsHitTesting(false)
+                    // A tap reads that moment; touch and hold, then drag, scrubs. Done with UIKit recognizers: a plain swipe
+                    // fails them at once, so the page keeps scrolling. While zoomed the chart's own horizontal scroll owns the touch.
+                    if window == 0 {
+                        ScrubTouchView { x in
+                            guard let frame = proxy.plotFrame else { return }
+                            if let t: Double = proxy.value(atX: x - geo[frame].origin.x) { shown = t }
+                        }
                     }
                 }
             }
         }
-        .chartXAxisLabel { Text("seconds · left: bar, ml/s · right: g").lineLimit(2).minimumScaleFactor(0.6) }
+        .chartXAxisLabel { Text("seconds · bar · ml/s · weight indexed").lineLimit(2).minimumScaleFactor(0.6) }
         .chartLegend(.hidden)
         .chartYScale(domain: 0...Self.top)
         .chartYAxis {
             AxisMarks(position: .leading, values: [0, 3, 6, 9, 12]) { v in
                 AxisGridLine().foregroundStyle(Theme.border)
-                AxisValueLabel { if let d = v.as(Double.self) { Text(String(format: "%.0f", d)).foregroundStyle(ShotSeries.pressure.color) } }
-            }
-            AxisMarks(position: .trailing, values: [0, 3, 6, 9, 12]) { v in
-                AxisValueLabel { if let d = v.as(Double.self) { Text(String(format: "%.0f", d / Self.top * weightMax)).foregroundStyle(ShotSeries.weight.color) } }
+                AxisValueLabel { if let d = v.as(Double.self) { Text(String(format: "%.0f", d)).foregroundStyle(Theme.textTertiary) } }
             }
         }
-        .chartXAxis { AxisMarks { _ in AxisGridLine().foregroundStyle(Theme.border); AxisValueLabel().foregroundStyle(Theme.textTertiary) } }
+        .chartXAxis { AxisMarks { _ in AxisValueLabel().foregroundStyle(Theme.textTertiary) } }
         .frame(height: height)
         .accessibilityLabel("Shot graph")
         .onAppear { startPulse() }

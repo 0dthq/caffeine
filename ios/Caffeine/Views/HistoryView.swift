@@ -7,6 +7,30 @@ struct HistoryView: View {
     @Environment(AppSettings.self) private var settings
     @Query(sort: \ShotRecord.startedAt, order: .reverse) private var shots: [ShotRecord]
 
+    /// The shots grouped into dated sections (Today / Yesterday / Earlier this week / Earlier this month / <Month Year>).
+    /// `shots` already arrives newest-first, so each run of the same section stays contiguous.
+    private var sections: [(title: String, shots: [ShotRecord])] {
+        let now = Date(); let cal = Calendar.current
+        var out: [(String, [ShotRecord])] = []
+        for shot in shots {
+            let title = Self.sectionTitle(shotSection(for: shot.startedAt, now: now, calendar: cal))
+            if out.last?.0 == title { out[out.count - 1].1.append(shot) } else { out.append((title, [shot])) }
+        }
+        return out.map { (title: $0.0, shots: $0.1) }
+    }
+
+    private static func sectionTitle(_ s: ShotSection) -> String {
+        switch s {
+        case .today: return "Today"
+        case .yesterday: return "Yesterday"
+        case .thisWeek: return "Earlier this week"
+        case .thisMonth: return "Earlier this month"
+        case .older(let y, let m):
+            let d = Calendar.current.date(from: DateComponents(year: y, month: m, day: 1)) ?? .now
+            return d.formatted(.dateTime.month(.wide).year())
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Group {
@@ -16,13 +40,17 @@ struct HistoryView: View {
                         .themePage()
                 } else {
                     List {
-                        ForEach(shots) { shot in
-                            NavigationLink(value: shot) { ShotRow(shot: shot) }
+                        ForEach(sections, id: \.title) { section in
+                            Section(section.title) {
+                                ForEach(section.shots) { shot in
+                                    NavigationLink(value: shot) { ShotRow(shot: shot) }
+                                }
+                                .onDelete { idx in
+                                    for i in idx { context.delete(section.shots[i]) }
+                                    try? context.save()
+                                }.listRowBackground(Theme.card.opacity(0.5))
+                            }
                         }
-                        .onDelete { idx in
-                            for i in idx { context.delete(shots[i]) }
-                            try? context.save()
-                        }.listRowBackground(Theme.card.opacity(0.5))
                     }.themeList()
                 }
             }
@@ -50,22 +78,23 @@ struct ShotRow: View {
 
     var body: some View {
         let m = shot.metrics
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(shot.name).font(Theme.sans(17, .semibold, relativeTo: .headline)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                Spacer()
-                if let r = shot.rating { Text(String(repeating: "★", count: r)).font(Theme.sans(13, .medium, relativeTo: .caption)).foregroundStyle(Theme.accent) }
-            }
-            // Two lines at one size: the date and source, then the numbers. Nothing shrinks, so the date always shows in full.
-            VStack(alignment: .leading, spacing: 2) {
+        // Compact row: the text block on the left, a small trailing sparkline — about half the height of a full-width chart per row,
+        // so a dated section shows several shots at a glance.
+        HStack(spacing: 3 * Theme.unit) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: Theme.unit) {
+                    Text(shot.name).font(Theme.sans(16, .semibold, relativeTo: .headline)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                    if let r = shot.rating { Text(String(repeating: "★", count: r)).font(Theme.sans(11, .medium, relativeTo: .caption2)).foregroundStyle(Theme.accent) }
+                }
                 Text("\(shot.startedAt.formatted(Self.dateStyle)) · \(shot.source.displayName)")
+                    .font(Theme.mono(11, .medium, relativeTo: .caption2)).foregroundStyle(Theme.textTertiary).lineLimit(1)
                 Text(Self.numbers(m))
+                    .font(Theme.mono(12, .medium, relativeTo: .caption)).foregroundStyle(Theme.textSecondary).lineLimit(1)
             }
-            .font(Theme.mono(12, .medium, relativeTo: .caption))
-            .foregroundStyle(Theme.textSecondary)
-            .lineLimit(1)
-            Sparkline(samples: shot.samples).frame(height: 64).padding(.top, 2)
+            Spacer(minLength: Theme.unit)
+            Sparkline(samples: shot.samples).frame(width: 92, height: 44)
         }
+        .padding(.vertical, 2)
     }
 }
 

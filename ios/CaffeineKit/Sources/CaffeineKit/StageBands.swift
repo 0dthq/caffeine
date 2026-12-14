@@ -38,3 +38,13 @@ public func stageBands(profileJSON: String?, samples: [ShotSample]) -> [StageBan
         return StageBand(label: stages[i]["name"]?.stringValue ?? "Stage \(i + 1)", startFraction: start, endFraction: end, approximate: true)
     }
 }
+
+/// The index of the band a given moment falls in, for `seconds` along a shot of length `duration`.
+/// The time is clamped to the shot, so the last band owns its own closing edge (and anything past it). No bands, or a
+/// non-positive duration, gives nil. Used to light up the current stage as the graph is scrubbed.
+public func stageIndex(at seconds: Double, in bands: [StageBand], duration: Double) -> Int? {
+    guard !bands.isEmpty, duration > 0 else { return nil }
+    let f = min(max(seconds / duration, 0), 1)
+    if let i = bands.firstIndex(where: { f >= $0.startFraction && f < $0.endFraction }) { return i }
+    return bands.count - 1   // f == 1 (or rounding past the last band's end) belongs to the final stage
+}
