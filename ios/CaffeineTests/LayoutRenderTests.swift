@@ -303,4 +303,69 @@ final class LayoutRenderTests: XCTestCase {
         XCTAssertEqual(AppTab.allCases, [.brew, .shots, .beans, .profiles])
         XCTAssertEqual(AppTab.defaultTab, .brew)
     }
+
+    // MARK: Polish 1.4.0
+
+    func testShotRowMetaLinesAreFullAndOneSize() {
+        let m = ShotMetrics(samples: shotSamples)
+        XCTAssertEqual(ShotRow.numbers(m), String(format: "%.0f s · %.1f g · %.1f bar", m.duration, m.finalWeight, m.peakPressure ?? 0))
+        let longest = Date(timeIntervalSince1970: 1_797_000_000).formatted(ShotRow.dateStyle) + " · Decent Scale"
+        // Each line at the row's 12 pt mono has to fit a 375 pt phone's row (343 pt minus the list inset) without shrinking.
+        XCTAssertLessThan(naturalWidth(longest, Theme.mono(12, .medium)), 300)
+        XCTAssertLessThan(naturalWidth(ShotRow.numbers(m), Theme.mono(12, .medium)), 300)
+    }
+
+    func testMetricTilesShareOneTopAndHeight() {
+        for w in widths {
+            let row = render("metrics-aligned", width: w) {
+                MetricsRow(metrics: ShotMetrics(samples: shotSamples), dose: 18)
+            }
+            XCTAssertGreaterThan(row.size.height, 0)
+        }
+        // A tile without a unit (Ratio) must fill its row's height, not sit centred at its own shorter height: in a 120 pt frame
+        // its card has to reach the bottom edge (translucent shadow pixels below it do not count).
+        let scale: CGFloat = 2
+        let image = render("tile-fills", width: 120, scale: scale, page: false) {
+            ThemeMetricTile(label: "Ratio", value: "1:2.0").frame(height: 120, alignment: .top)
+        }
+        XCTAssertGreaterThan(lowestSolidRow(image), 0.95 * 120 * scale, "the tile's card reaches the bottom of its row")
+    }
+
+    /// The lowest pixel row holding a fairly opaque pixel (alpha above 100 of 255).
+    private func lowestSolidRow(_ image: UIImage) -> CGFloat {
+        guard let cg = image.cgImage, let data = cg.dataProvider?.data, let p = CFDataGetBytePtr(data) else { return 0 }
+        let w = cg.width, h = cg.height, bpr = cg.bytesPerRow
+        for y in stride(from: h - 1, through: 0, by: -1) {
+            for x in 0..<w where p[y * bpr + x * 4 + 3] > 100 { return CGFloat(y + 1) }
+        }
+        return 0
+    }
+
+    func testBrewIdleShowsLastShotPeak() {
+        let samples: [ShotSample] = []
+        XCTAssertEqual(BrewDashboard.facts(dose: 18, weight: 36, samples: samples, lastPeak: 8.7).peakBar, 8.7)
+        XCTAssertNil(BrewDashboard.facts(dose: 18, weight: 36, samples: samples, lastPeak: nil).peakBar)
+        XCTAssertEqual(BrewDashboard.facts(dose: 18, weight: 36, samples: shotSamples, lastPeak: 3).peakBar, shotSamples.compactMap(\.p).max())
+    }
+
+    func testBrewCardBeforeTheFirstStatusIsIdleAndWaiting() {
+        let before = BrewView.card(live: nil, actionBusy: false)
+        XCTAssertEqual(before.status.state, "idle")
+        XCTAssertFalse(before.status.extracting)
+        XCTAssertTrue(before.busy, "buttons wait for the first live status")
+        let live = MachineStatus(state: "extracting", extracting: true)
+        XCTAssertEqual(BrewView.card(live: live, actionBusy: false).status, live)
+        XCTAssertFalse(BrewView.card(live: live, actionBusy: false).busy)
+        XCTAssertTrue(BrewView.card(live: live, actionBusy: true).busy)
+    }
+
+    func testBrewRendersBeforeTheFirstStatus() {
+        for w in widths {
+            let image = render("brew-no-status", width: w) {
+                BrewDashboard(status: MachineStatus(state: "idle"), profiles: [], samples: [], busy: true, message: nil, dose: 18,
+                              onAction: { _ in }, onLoad: { _ in })
+            }
+            XCTAssertGreaterThan(image.size.height, 300, "the machine card shows before any live status")
+        }
+    }
 }

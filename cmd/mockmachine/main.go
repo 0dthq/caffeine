@@ -38,6 +38,7 @@ import (
 	"os/signal"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -71,6 +72,8 @@ func main() {
 	if *simulate > 0 {
 		go runSimulator(ctx, h, *simulate)
 	}
+	// A real machine keeps sending status while idle; so does the mock.
+	go runIdleStatus(ctx, h, time.Second)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -333,6 +336,10 @@ func fixtureProfilesFull() []map[string]any {
 type hub struct {
 	mu    sync.Mutex
 	conns map[*connState]struct{}
+	// shots counts extractions in flight; the idle ticker stays quiet while it is above zero.
+	shots atomic.Int32
+	// idleMu orders the idle ticker against a shot starting, so no idle frame follows a shot's first frame.
+	idleMu sync.Mutex
 }
 
 type connState struct {
@@ -505,6 +512,35 @@ func runSimulator(ctx context.Context, h *hub, every time.Duration) {
 	}
 }
 
+// runIdleStatus broadcasts an idle status every `every` while no shot is running, like a real machine does.
+func runIdleStatus(ctx context.Context, h *hub, every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			h.idleMu.Lock()
+			if h.shots.Load() > 0 {
+				h.idleMu.Unlock()
+				continue
+			}
+			h.broadcast("status", map[string]any{
+				"id":             "mock-idle",
+				"state":          "idle",
+				"extracting":     false,
+				"time":           0,
+				"profile_time":   0,
+				"loaded_profile": "Mock Espresso",
+				"profile":        nil,
+				"sensors":        map[string]any{"p": 0.3, "f": 0, "w": 0, "t": round2(92.5), "g": 0},
+			})
+			h.idleMu.Unlock()
+		}
+	}
+}
+
 // fireOneShot streams a 25-second extraction over socket.io. Emits
 // "status" frames at 10 Hz that match the shape the caffeine live
 // recorder expects.
@@ -514,6 +550,10 @@ func fireOneShot(h *hub) {
 	const hz = 10.0
 	n := int(duration * hz)
 
+	h.idleMu.Lock()
+	h.shots.Add(1)
+	h.idleMu.Unlock()
+	defer h.shots.Add(-1)
 	slog.Info("simulator: firing shot", "id", shotID)
 	weight := 0.0
 	for i := 0; i <= n; i++ {

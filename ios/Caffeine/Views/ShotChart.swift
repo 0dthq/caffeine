@@ -165,7 +165,8 @@ struct ShotChart: View {
         }
     }
 
-    /// A slot of fixed height, so touching the graph never moves it (the selection clears when the finger lifts).
+    /// The reading above the graph. On the zoomable detail graph it is a slot of fixed height, so touching the graph never moves it.
+    /// On the live card the hint takes only its own line, so a reading appearing there shifts the graph down by the difference.
     @ViewBuilder private var readout: some View {
         Group {
             if let s = selectedSample {
@@ -176,7 +177,9 @@ struct ShotChart: View {
                     .frame(maxWidth: .infinity, alignment: .center)
             }
         }
-        .frame(minHeight: 14 * Theme.unit)
+        // The detail graph keeps a slot of fixed height so touching it never moves it. The live card has no spare band: the
+        // hint takes its own line height, and a reading takes its own when one is shown.
+        .frame(minHeight: zoomable ? 14 * Theme.unit : nil)
         .contentShape(Rectangle())
         .onTapGesture { shown = nil }
     }
@@ -299,12 +302,13 @@ struct MetricsRow: View {
     var dose: Double = 0
 
     var body: some View {
-        HStack(spacing: 2 * Theme.unit) {
-            ThemeMetricTile(label: "Time", value: String(format: "%.0f", metrics.duration), unit: "s")
-            ThemeMetricTile(label: "Out", value: String(format: "%.1f", metrics.finalWeight), unit: "g")
-            if let r = metrics.ratio(dose: dose) { ThemeMetricTile(label: "Ratio", value: String(format: "1:%.1f", r)) }
-            if let p = metrics.peakPressure { ThemeMetricTile(label: "Peak", value: String(format: "%.1f", p), unit: "bar") }
+        HStack(alignment: .top, spacing: 2 * Theme.unit) {
+            ThemeMetricTile(label: "Time", value: String(format: "%.0f", metrics.duration), unit: "s", compact: true)
+            ThemeMetricTile(label: "Out", value: String(format: "%.1f", metrics.finalWeight), unit: "g", compact: true)
+            if let r = metrics.ratio(dose: dose) { ThemeMetricTile(label: "Ratio", value: String(format: "1:%.1f", r), compact: true) }
+            if let p = metrics.peakPressure { ThemeMetricTile(label: "Peak", value: String(format: "%.1f", p), unit: "bar", compact: true) }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
