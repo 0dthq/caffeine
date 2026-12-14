@@ -9,6 +9,7 @@ struct BrewView: View {
     @Environment(MachineConnection.self) private var machine
     @Environment(MachineFinder.self) private var finder
     @Environment(ScaleManager.self) private var scale
+    @Query(sort: \ShotRecord.startedAt, order: .reverse) private var savedShots: [ShotRecord]
     @Binding var justFinished: ShotRecord?
     @State private var actionMessage: String?
     @State private var busyAction: String?
@@ -42,15 +43,20 @@ struct BrewView: View {
         }
     }
 
+    /// What the machine card shows: the live status, or before the first one an idle card with its buttons waiting.
+    static func card(live: MachineStatus?, actionBusy: Bool) -> (status: MachineStatus, busy: Bool) {
+        (live ?? MachineStatus(state: "idle"), actionBusy || live == nil)
+    }
+
     @ViewBuilder private var machineSection: some View {
         switch machine.state {
         case .connected:
             // The machine card shows at once. Until the first live status arrives it is an idle card with nothing read yet,
             // and its buttons wait (busy) so nothing is sent on a guess.
-            let live = machine.status
-            BrewDashboard(status: live ?? MachineStatus(state: "idle"), profiles: profiles, samples: machine.liveSamples,
-                          busy: busyAction != nil || live == nil, message: actionMessage, dose: settings.defaultDose,
-                          lastPeak: justFinished?.metrics.peakPressure,
+            let shown = Self.card(live: machine.status, actionBusy: busyAction != nil)
+            BrewDashboard(status: shown.status, profiles: profiles, samples: machine.liveSamples,
+                          busy: shown.busy, message: actionMessage, dose: settings.defaultDose,
+                          lastPeak: (justFinished ?? savedShots.first)?.metrics.peakPressure,
                           onAction: { action in Task { await run(action) } }, onLoad: { id in Task { await load(id) } })
         case .connecting:
             notice("Connecting to \(settings.machineAddress)…", icon: "antenna.radiowaves.left.and.right")

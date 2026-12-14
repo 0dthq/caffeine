@@ -165,7 +165,8 @@ struct ShotChart: View {
         }
     }
 
-    /// A slot of fixed height, so touching the graph never moves it (the selection clears when the finger lifts).
+    /// The reading above the graph. On the zoomable detail graph it is a slot of fixed height, so touching the graph never moves it.
+    /// On the live card the hint takes only its own line, so a reading appearing there shifts the graph down by the difference.
     @ViewBuilder private var readout: some View {
         Group {
             if let s = selectedSample {

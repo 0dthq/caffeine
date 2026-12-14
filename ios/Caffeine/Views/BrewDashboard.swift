@@ -11,7 +11,7 @@ struct BrewDashboard: View {
     let busy: Bool
     let message: String?
     var dose: Double = 0
-    /// Peak pressure of the last finished shot, shown while the machine is idle (the weight tile also keeps the last shot).
+    /// Peak pressure of the last finished shot, shown while the machine is idle (the machine's own weight reading is shown as sent).
     var lastPeak: Double? = nil
     let onAction: (String) -> Void
     let onLoad: (String) -> Void
