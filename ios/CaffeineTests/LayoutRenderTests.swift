@@ -303,4 +303,45 @@ final class LayoutRenderTests: XCTestCase {
         XCTAssertEqual(AppTab.allCases, [.brew, .shots, .beans, .profiles])
         XCTAssertEqual(AppTab.defaultTab, .brew)
     }
+
+    // MARK: Polish 1.4.0
+
+    func testShotRowMetaLinesAreFullAndOneSize() {
+        let m = ShotMetrics(samples: shotSamples)
+        XCTAssertEqual(ShotRow.numbers(m), String(format: "%.0f s · %.1f g · %.1f bar", m.duration, m.finalWeight, m.peakPressure ?? 0))
+        let longest = Date(timeIntervalSince1970: 1_797_000_000).formatted(ShotRow.dateStyle) + " · Meticulous"
+        // Each line at the row's 12 pt mono has to fit a 375 pt phone's row (343 pt minus the list inset) without shrinking.
+        XCTAssertLessThan(naturalWidth(longest, Theme.mono(12, .medium)), 300)
+        XCTAssertLessThan(naturalWidth(ShotRow.numbers(m), Theme.mono(12, .medium)), 300)
+    }
+
+    func testMetricTilesShareOneTopAndHeight() {
+        for w in widths {
+            let row = render("metrics-aligned", width: w) {
+                MetricsRow(metrics: ShotMetrics(samples: shotSamples), dose: 18)
+            }
+            XCTAssertGreaterThan(row.size.height, 0)
+        }
+        // A tile without a unit (Ratio) must be as tall as one with (Time): the row fixes the height of its tallest tile.
+        let unitless = render("tile-unitless", width: 120, page: false) { ThemeMetricTile(label: "Ratio", value: "1:2.0") }
+        let withUnit = render("tile-unit", width: 120, page: false) { ThemeMetricTile(label: "Time", value: "27", unit: "s") }
+        XCTAssertEqual(unitless.size.height, withUnit.size.height, accuracy: 3)
+    }
+
+    func testBrewIdleShowsLastShotPeak() {
+        let samples: [ShotSample] = []
+        XCTAssertEqual(BrewDashboard.facts(dose: 18, weight: 36, samples: samples, lastPeak: 8.7).peakBar, 8.7)
+        XCTAssertNil(BrewDashboard.facts(dose: 18, weight: 36, samples: samples, lastPeak: nil).peakBar)
+        XCTAssertEqual(BrewDashboard.facts(dose: 18, weight: 36, samples: shotSamples, lastPeak: 3).peakBar, shotSamples.compactMap(\.p).max())
+    }
+
+    func testBrewRendersBeforeTheFirstStatus() {
+        for w in widths {
+            let image = render("brew-no-status", width: w) {
+                BrewDashboard(status: MachineStatus(state: "idle"), profiles: [], samples: [], busy: true, message: nil, dose: 18,
+                              onAction: { _ in }, onLoad: { _ in })
+            }
+            XCTAssertGreaterThan(image.size.height, 300, "the machine card shows before any live status")
+        }
+    }
 }

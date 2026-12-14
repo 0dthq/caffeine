@@ -45,12 +45,13 @@ struct BrewView: View {
     @ViewBuilder private var machineSection: some View {
         switch machine.state {
         case .connected:
-            if let s = machine.status {
-                BrewDashboard(status: s, profiles: profiles, samples: machine.liveSamples, busy: busyAction != nil, message: actionMessage, dose: settings.defaultDose,
-                              onAction: { action in Task { await run(action) } }, onLoad: { id in Task { await load(id) } })
-            } else {
-                notice("Connected. Waiting for the machine…", icon: "antenna.radiowaves.left.and.right")
-            }
+            // The machine card shows at once. Until the first live status arrives it is an idle card with nothing read yet,
+            // and its buttons wait (busy) so nothing is sent on a guess.
+            let live = machine.status
+            BrewDashboard(status: live ?? MachineStatus(state: "idle"), profiles: profiles, samples: machine.liveSamples,
+                          busy: busyAction != nil || live == nil, message: actionMessage, dose: settings.defaultDose,
+                          lastPeak: justFinished?.metrics.peakPressure,
+                          onAction: { action in Task { await run(action) } }, onLoad: { id in Task { await load(id) } })
         case .connecting:
             notice("Connecting to \(settings.machineAddress)…", icon: "antenna.radiowaves.left.and.right")
         case let .failed(reason):

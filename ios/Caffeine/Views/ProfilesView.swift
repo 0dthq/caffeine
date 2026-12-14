@@ -32,13 +32,10 @@ struct ProfilesView: View {
             }.themeList()
             .overlay { if loading && profiles.isEmpty { ProgressView() } }
             .navigationTitle("Profiles")
-            .settingsGear()
-            .navigationDestination(for: ProfileSummary.self) { ProfileDetailView(summary: $0) { Task { await refresh() } } }
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Import", systemImage: "plus") { importing = true }.disabled(settings.machineURL == nil)
-                }
+            .settingsGear {
+                Button("Import", systemImage: "plus") { importing = true }.disabled(settings.machineURL == nil)
             }
+            .navigationDestination(for: ProfileSummary.self) { ProfileDetailView(summary: $0) { Task { await refresh() } } }
             .refreshable { await refresh() }
             .task(id: settings.machineAddress) { await refresh() }
             .sheet(isPresented: $importing) { ProfileImportView { Task { await refresh() } } }

@@ -11,6 +11,8 @@ struct BrewDashboard: View {
     let busy: Bool
     let message: String?
     var dose: Double = 0
+    /// Peak pressure of the last finished shot, shown while the machine is idle (the weight tile also keeps the last shot).
+    var lastPeak: Double? = nil
     let onAction: (String) -> Void
     let onLoad: (String) -> Void
 
@@ -64,8 +66,9 @@ struct BrewDashboard: View {
     }
 
     /// Dose, ratio and peak pressure for the shot in progress; "–" where unknown.
-    static func facts(dose: Double, weight: Double, samples: [ShotSample]) -> BrewFacts {
-        BrewFacts(doseGrams: dose, weight: weight, peakBar: samples.compactMap(\.p).max())
+    /// When no shot is being drawn, the last shot's peak stands in, as the weight does.
+    static func facts(dose: Double, weight: Double, samples: [ShotSample], lastPeak: Double? = nil) -> BrewFacts {
+        BrewFacts(doseGrams: dose, weight: weight, peakBar: samples.compactMap(\.p).max() ?? lastPeak)
     }
 
     /// A light tap for a start, a firmer one for a stop.
@@ -113,14 +116,15 @@ struct BrewDashboard: View {
     // MARK: Metrics
 
     private var metrics: some View {
-        let facts = Self.facts(dose: dose, weight: status.sensors.w ?? 0, samples: samples)
+        let facts = Self.facts(dose: dose, weight: status.sensors.w ?? 0, samples: samples, lastPeak: status.extracting ? nil : lastPeak)
         return VStack(spacing: 2 * Theme.unit) {
             ThemeMetricTile(label: "Weight", value: Self.format(status.sensors.w), unit: "g", large: true)
-            HStack(spacing: 2 * Theme.unit) {
+            HStack(alignment: .top, spacing: 2 * Theme.unit) {
                 ThemeMetricTile(label: "Dose", value: Self.format(facts.dose), unit: "g")
                 ThemeMetricTile(label: "Ratio", value: facts.ratio.map { String(format: "1:%.1f", $0) } ?? "–")
                 ThemeMetricTile(label: "Peak", value: Self.format(facts.peakBar), unit: "bar")
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 

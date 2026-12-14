@@ -84,19 +84,22 @@ struct ThemeMetricTile: View {
     let value: String
     var unit: String?
     var large = false
+    /// For four tiles in one row: a smaller value that fits without shrinking, so every value in the row is the same size.
+    var compact = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.unit) {
             Text(label).themeText(.label).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: Theme.unit) {
                 Text(value)
-                    .font(Theme.mono(large ? ThemeTokens.typeHero : ThemeTokens.typeTitle, .semibold, relativeTo: large ? .largeTitle : .title))
+                    .font(Theme.mono(large ? ThemeTokens.typeHero : compact ? 16 : ThemeTokens.typeTitle, .semibold, relativeTo: large ? .largeTitle : .title))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                 if let unit { Text(unit).themeText(.subline).lineLimit(1) }
             }
         }
+        .frame(maxHeight: .infinity, alignment: .topLeading)
         .themeCard(padding: 3 * Theme.unit)
         .accessibilityElement(children: .combine)
     }

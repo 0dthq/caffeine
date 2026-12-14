@@ -39,6 +39,15 @@ struct HistoryView: View {
 struct ShotRow: View {
     let shot: ShotRecord
 
+    /// "Dec 13, 4:05 PM": short enough for one line at the row's width.
+    static let dateStyle = Date.FormatStyle().month(.abbreviated).day().hour().minute()
+
+    static func numbers(_ m: ShotMetrics) -> String {
+        var parts = [String(format: "%.0f s", m.duration), String(format: "%.1f g", m.finalWeight)]
+        if let p = m.peakPressure { parts.append(String(format: "%.1f bar", p)) }
+        return parts.joined(separator: " · ")
+    }
+
     var body: some View {
         let m = shot.metrics
         VStack(alignment: .leading, spacing: 4) {
@@ -47,15 +56,14 @@ struct ShotRow: View {
                 Spacer()
                 if let r = shot.rating { Text(String(repeating: "★", count: r)).font(Theme.sans(13, .medium, relativeTo: .caption)).foregroundStyle(Theme.accent) }
             }
-            HStack(spacing: 12) {
-                Text(shot.startedAt, format: .dateTime.month().day().hour().minute())
-                Text(String(format: "%.0f s · %.1f g", m.duration, m.finalWeight))
-                if let p = m.peakPressure { Text(String(format: "%.1f bar", p)) }
-                Text(shot.source.displayName)
+            // Two lines at one size: the date and source, then the numbers. Nothing shrinks, so the date always shows in full.
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(shot.startedAt.formatted(Self.dateStyle)) · \(shot.source.displayName)")
+                Text(Self.numbers(m))
             }
             .font(Theme.mono(12, .medium, relativeTo: .caption))
             .foregroundStyle(Theme.textSecondary)
-            .lineLimit(1).minimumScaleFactor(0.8)
+            .lineLimit(1)
             Sparkline(samples: shot.samples).frame(height: 64).padding(.top, 2)
         }
     }
