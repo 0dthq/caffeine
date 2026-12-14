@@ -19,13 +19,17 @@ struct BrewView: View {
         _justFinished = justFinished
     }
 
+    /// The shot shown under the dashboard: the one that just finished, else the newest saved — so the Brew tab still has your last
+    /// shot to look at when the machine is offline (a smart-outlet schedule, say), instead of only a status card.
+    private var lastShot: ShotRecord? { justFinished ?? savedShots.first }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 4 * Theme.unit) {
                     machineSection
                     scaleSection
-                    if let shot = justFinished {
+                    if let shot = lastShot {
                         ThemeSection(title: "Last shot") {
                             NavigationLink(value: shot) { ShotRow(shot: shot) }.buttonStyle(.plain)
                         }
@@ -66,7 +70,7 @@ struct BrewView: View {
             if settings.machineURL == nil || finder.isSearching {
                 MachineSetupCard(headline: "Set up your machine", detail: finder.message, searching: finder.isSearching) { Task { await finder.search(attempts: 1) } }
             } else {
-                notice("Not connected", icon: "bolt.horizontal.circle")
+                notice("Machine offline", icon: "powersleep")
             }
         }
     }
