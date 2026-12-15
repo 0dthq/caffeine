@@ -119,7 +119,7 @@ struct ShotDetailView: View {
         @Bindable var coach = coach
         Form {
             Section {
-                ShotChart(samples: shot.samples, zoomable: true, height: 340,
+                ShotChart(samples: shot.samples, detail: true, height: 340,
                           stages: stageBands(profileJSON: shot.profileJSON, samples: shot.samples),
                           ghost: ghostShot(for: shot.profileName, in: allShots, excluding: shot)?.samples ?? [])
                 MetricsRow(metrics: shot.metrics, dose: shot.doseGrams)

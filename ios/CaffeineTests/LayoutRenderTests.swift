@@ -107,7 +107,7 @@ final class LayoutRenderTests: XCTestCase {
         for w in widths {
             let image = render("shot-detail", width: w) {
                 VStack(spacing: 4 * Theme.unit) {
-                    ShotChart(samples: shotSamples, zoomable: true, height: 360, initialSelection: 15).themeCard()
+                    ShotChart(samples: shotSamples, detail: true, height: 360, initialSelection: 15).themeCard()
                     MetricsRow(metrics: metrics, dose: 18)
                 }
             }

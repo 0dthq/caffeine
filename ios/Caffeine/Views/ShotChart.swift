@@ -29,6 +29,8 @@ enum ShotSeries: String, CaseIterable, Identifiable {
 /// The values at one moment of a shot, shown as the user scrubs the graph.
 struct ShotReadout: View {
     let sample: ShotSample
+    /// The Temp column shows only when the temperature trace is on; off (the default) it drops so the four remaining labels aren't truncated.
+    var showTemp = true
 
     var body: some View {
         HStack(spacing: 2 * Theme.unit) {
@@ -36,7 +38,7 @@ struct ShotReadout: View {
             cell("Pressure", sample.p.map { String(format: "%.1f", $0) } ?? "–", "bar", ShotSeries.pressure.color)
             cell("Flow", sample.f.map { String(format: "%.1f", $0) } ?? "–", "ml/s", ShotSeries.flow.color)
             cell("Weight", String(format: "%.1f", sample.w), "g", ShotSeries.weight.color)
-            if let t = sample.temp { cell("Temp", String(format: "%.0f", t), "°C", ShotSeries.temperature.color) }
+            if showTemp, let t = sample.temp { cell("Temp", String(format: "%.0f", t), "°C", ShotSeries.temperature.color) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -94,11 +96,11 @@ struct StageBadge: View {
     }
 }
 
-/// The shot graph: large, drag or tap to read the values at that moment, tap a legend chip to hide a line. With `zoomable`, a picker narrows
-/// the window and the chart scrolls (scrubbing then reads the visible part).
+/// The shot graph: large, drag or tap to read the values at that moment, tap a legend chip to hide a line. With `detail`, the reading sits
+/// in a fixed slot above the graph so touching the curve never shifts it (a short espresso shot fits whole, so there is no time zoom).
 struct ShotChart: View {
     let samples: [ShotSample]
-    var zoomable = false
+    var detail = false
     var height: CGFloat = 260
     /// Seconds to start with a selection shown (tests and previews); nil starts with none.
     var initialSelection: Double? = nil
@@ -110,19 +112,18 @@ struct ShotChart: View {
     var live = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulse = false
-    @State private var window: Double = 0
     /// The last moment touched, kept after the finger lifts so the values can be read without covering the graph.
     @State private var shown: Double?
     @State private var hidden: Set<ShotSeries> = []
 
-    init(samples: [ShotSample], zoomable: Bool = false, height: CGFloat = 260, initialSelection: Double? = nil,
+    init(samples: [ShotSample], detail: Bool = false, height: CGFloat = 260, initialSelection: Double? = nil,
          stages: [StageBand] = [], ghost: [ShotSample] = [], live: Bool = false) {
-        self.samples = samples; self.zoomable = zoomable; self.height = height; self.initialSelection = initialSelection
+        self.samples = samples; self.detail = detail; self.height = height; self.initialSelection = initialSelection
         self.stages = stages; self.ghost = ghost; self.live = live
         let m = max(samples.map(\.w).max() ?? 0, 1)
         self.weightMax = (m / Self.top).rounded(.up) * Self.top
         _shown = State(initialValue: initialSelection)
-        _hidden = State(initialValue: [.yield])   // the noisy yield trace starts off; its legend chip adds it back
+        _hidden = State(initialValue: [.yield, .temperature])   // pressure + flow are the heroes; temp starts off (near-constant), its chip adds it back
     }
 
     private struct Point: Identifiable {
@@ -152,12 +153,12 @@ struct ShotChart: View {
 
     private var duration: Double { max(samples.map(\.t).max() ?? 0, 0.001) }
 
-    /// The ghost's pressure and weight, on the same plot scale as the live lines.
+    /// The ghost's pressure line only, clipped to the current shot's length so a longer reference shot never trails off past the
+    /// plot, and on the same scale as the live lines — a faint comparison behind the heroes.
     private var ghostPoints: [Point] {
         var out: [Point] = []
-        for (i, s) in downsample(ghost, limit: 200).enumerated() {
-            if let p = s.p, !hidden.contains(.pressure) { out.append(Point(id: i * 2, t: s.t, value: plot(.pressure, p), series: .pressure)) }
-            if !hidden.contains(.weight) { out.append(Point(id: i * 2 + 1, t: s.t, value: plot(.weight, s.w), series: .weight)) }
+        for (i, s) in downsample(ghost.filter { $0.t <= duration }, limit: 200).enumerated() {
+            if let p = s.p, !hidden.contains(.pressure) { out.append(Point(id: i, t: s.t, value: plot(.pressure, p), series: .pressure)) }
         }
         return out
     }
@@ -169,13 +170,11 @@ struct ShotChart: View {
     private var points: [Point] {
         let thin = thin
         var out: [Point] = []
-        let yield = YieldRate.series(thin)
         for (i, s) in thin.enumerated() {
-            out.append(Point(id: i * 5, t: s.t, value: plot(.yield, yield[i]), series: .yield))
-            out.append(Point(id: i * 5 + 1, t: s.t, value: plot(.weight, s.w), series: .weight))
-            if let f = s.f { out.append(Point(id: i * 5 + 2, t: s.t, value: plot(.flow, f), series: .flow)) }
-            if let p = s.p { out.append(Point(id: i * 5 + 3, t: s.t, value: plot(.pressure, p), series: .pressure)) }
-            if let c = s.temp { out.append(Point(id: i * 5 + 4, t: s.t, value: plot(.temperature, c), series: .temperature)) }
+            out.append(Point(id: i * 4, t: s.t, value: plot(.weight, s.w), series: .weight))
+            if let f = s.f { out.append(Point(id: i * 4 + 1, t: s.t, value: plot(.flow, f), series: .flow)) }
+            if let p = s.p { out.append(Point(id: i * 4 + 2, t: s.t, value: plot(.pressure, p), series: .pressure)) }
+            if let c = s.temp { out.append(Point(id: i * 4 + 3, t: s.t, value: plot(.temperature, c), series: .temperature)) }
         }
         return out.filter { !hidden.contains($0.series) }
     }
@@ -183,6 +182,7 @@ struct ShotChart: View {
     private var present: [ShotSeries] {
         ShotSeries.allCases.filter { series in
             switch series {
+            case .yield: return false   // removed: scale-derived flow, redundant with Flow
             case .flow: return samples.contains { $0.f != nil }
             case .pressure: return samples.contains { $0.p != nil }
             case .temperature: return samples.contains { $0.temp != nil }
@@ -197,8 +197,19 @@ struct ShotChart: View {
         return samples.min { abs($0.t - t) < abs($1.t - t) }
     }
 
-    /// Only the pressure line's points, for the gradient area fill under it.
-    private var pressurePoints: [Point] { points.filter { $0.series == .pressure } }
+    /// Only the weight line's points, for the soft cumulative fill behind the hero lines — the "cup filling" backdrop.
+    private var weightPoints: [Point] { points.filter { $0.series == .weight } }
+
+    /// Pressure and flow are the hero curves (bold); weight is a thin secondary trace over its soft fill; temperature (when shown) is thin.
+    static func lineWidth(_ series: ShotSeries) -> CGFloat {
+        switch series {
+        case .pressure: return 2.8
+        case .flow: return 2.4
+        case .weight: return 1.4
+        case .temperature: return 1.6
+        case .yield: return 1.4
+        }
+    }
 
     /// The stage the current selection falls in — lights up its band, its badge, its chip and the readout pill. Nil when nothing is selected.
     private var selectedStage: Int? { shown.flatMap { stageIndex(at: $0, in: stages, duration: duration) } }
@@ -240,10 +251,6 @@ struct ShotChart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3 * Theme.unit) {
-            if zoomable {
-                ThemeSegmented(options: [("All", 0.0), ("30 s", 30.0), ("15 s", 15.0), ("8 s", 8.0)].map { .init(id: $0.1, label: $0.0) }, selection: $window,
-                               accessibilityName: "Zoom", fillsWidth: true)
-            }
             readout
             chart
             stageLegend
@@ -251,21 +258,21 @@ struct ShotChart: View {
         }
     }
 
-    /// The reading above the graph. On the zoomable detail graph it is a slot of fixed height, so touching the graph never moves it.
+    /// The reading above the graph. On the detail graph it is a slot of fixed height, so touching the graph never moves it.
     /// On the live card the hint takes only its own line, so a reading appearing there shifts the graph down by the difference.
     @ViewBuilder private var readout: some View {
         Group {
             if let s = selectedSample {
-                ShotReadout(sample: s)
+                ShotReadout(sample: s, showTemp: !hidden.contains(.temperature))
             } else {
-                Text(zoomable && window > 0 ? "Drag along the shot. Pick All to read a moment" : "Tap the graph, or touch and hold then drag, to read a moment")
+                Text("Tap the graph, or touch and hold then drag, to read a moment")
                     .themeText(.subline).multilineTextAlignment(.center).minimumScaleFactor(0.6)
                     .frame(maxWidth: .infinity, alignment: .center)
             }
         }
         // The detail graph keeps a slot of fixed height so touching it never moves it. The live card has no spare band: the
         // hint takes its own line height, and a reading takes its own when one is shown.
-        .frame(minHeight: zoomable ? 14 * Theme.unit : nil)
+        .frame(minHeight: detail ? 14 * Theme.unit : nil)
         .contentShape(Rectangle())
         .onTapGesture { shown = nil }
     }
@@ -306,9 +313,9 @@ struct ShotChart: View {
                 RectangleMark(xStart: .value("Stage start", band.startFraction * duration), xEnd: .value("Stage end", band.endFraction * duration))
                     .foregroundStyle(Theme.accent.opacity(selectedStage == i ? 0.16 : (i % 2 == 0 ? 0.03 : 0.07)))
             }
-            ForEach(pressurePoints) { p in
+            ForEach(weightPoints) { p in
                 AreaMark(x: .value("Seconds", p.t), y: .value("Value", p.value))
-                    .foregroundStyle(LinearGradient(colors: [ShotSeries.pressure.color.opacity(0.26), ShotSeries.pressure.color.opacity(0.02)],
+                    .foregroundStyle(LinearGradient(colors: [ShotSeries.weight.color.opacity(0.13), ShotSeries.weight.color.opacity(0.015)],
                                                     startPoint: .top, endPoint: .bottom))
                     .interpolationMethod(.catmullRom)
             }
@@ -318,10 +325,13 @@ struct ShotChart: View {
                     .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [5, 4]))
                     .interpolationMethod(.catmullRom)
             }
-            ForEach(points) { p in
+            // Weight is NOT a line: grams don't belong on the bar·ml/s axis (42 g indexed to it climbs to the top and flat-lines,
+            // dominating the real curves). It lives as the soft area backdrop above and as the honest gram number in the readout.
+            // Pressure and flow are the only two lines, on the honest bar·ml/s axis — the espresso-standard shot graph.
+            ForEach(points.filter { $0.series != .weight }) { p in
                 LineMark(x: .value("Seconds", p.t), y: .value("Value", p.value), series: .value("Series", p.series.rawValue))
                     .foregroundStyle(p.series.color)
-                    .lineStyle(StrokeStyle(lineWidth: p.series == .weight ? 2.6 : 2, lineCap: .round, lineJoin: .round, dash: p.series == .temperature ? [4, 3] : []))
+                    .lineStyle(StrokeStyle(lineWidth: Self.lineWidth(p.series), lineCap: .round, lineJoin: .round, dash: p.series == .temperature ? [4, 3] : []))
                     .interpolationMethod(.catmullRom)
             }
             if let e = liveEnd, !hidden.contains(.pressure) {
@@ -338,7 +348,6 @@ struct ShotChart: View {
                 RuleMark(x: .value("Selected", s.t))
                     .foregroundStyle(Theme.textPrimary.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1))
-                if !hidden.contains(.weight) { PointMark(x: .value("Seconds", s.t), y: .value("Value", plot(.weight, s.w))).foregroundStyle(ShotSeries.weight.color) }
                 if !hidden.contains(.pressure), let p = s.p {
                     PointMark(x: .value("Seconds", s.t), y: .value("Value", plot(.pressure, p))).foregroundStyle(ShotSeries.pressure.color)
                 }
@@ -352,17 +361,15 @@ struct ShotChart: View {
                 ZStack(alignment: .topLeading) {
                     stageBadges(proxy: proxy, geo: geo).allowsHitTesting(false)
                     // A tap reads that moment; touch and hold, then drag, scrubs. Done with UIKit recognizers: a plain swipe
-                    // fails them at once, so the page keeps scrolling. While zoomed the chart's own horizontal scroll owns the touch.
-                    if window == 0 {
-                        ScrubTouchView { x in
-                            guard let frame = proxy.plotFrame else { return }
-                            if let t: Double = proxy.value(atX: x - geo[frame].origin.x) { shown = t }
-                        }
+                    // fails them at once, so the surrounding page keeps scrolling.
+                    ScrubTouchView { x in
+                        guard let frame = proxy.plotFrame else { return }
+                        if let t: Double = proxy.value(atX: x - geo[frame].origin.x) { shown = t }
                     }
                 }
             }
         }
-        .chartXAxisLabel { Text("seconds · bar · ml/s · weight indexed").lineLimit(2).minimumScaleFactor(0.6) }
+        .chartXAxisLabel { Text("seconds · bar · ml/s").lineLimit(2).minimumScaleFactor(0.6) }
         .chartLegend(.hidden)
         .chartYScale(domain: 0...Self.top)
         .chartYAxis {
@@ -377,11 +384,7 @@ struct ShotChart: View {
         .onAppear { startPulse() }
         .onChange(of: reduceMotion) { _, _ in startPulse() }
         .onChange(of: live) { _, _ in startPulse() }
-        if zoomable, window > 0 {
-            base.chartScrollableAxes(.horizontal).chartXVisibleDomain(length: window)
-        } else {
-            base
-        }
+        base
     }
 }
 

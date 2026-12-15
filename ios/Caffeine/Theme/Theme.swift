@@ -175,6 +175,22 @@ enum Appearance: String, CaseIterable, Identifiable {
         case .system: return nil
         }
     }
+    /// The SF Symbol for the quick toggle beside the gear.
+    var symbol: String {
+        switch self {
+        case .dark: return "moon.stars.fill"
+        case .light: return "sun.max.fill"
+        case .system: return "circle.lefthalf.filled"
+        }
+    }
+    /// The next mode the quick toggle cycles to: Dark → Light → Auto → Dark, so Auto stays reachable from the one button.
+    var next: Appearance {
+        switch self {
+        case .dark: return .light
+        case .light: return .system
+        case .system: return .dark
+        }
+    }
 }
 
 extension View {
