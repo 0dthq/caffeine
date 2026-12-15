@@ -28,6 +28,7 @@ struct BrewView: View {
             ScrollView {
                 VStack(spacing: 4 * Theme.unit) {
                     machineSection
+                    PreheatCard()
                     scaleSection
                     if let shot = lastShot {
                         ThemeSection(title: "Last shot") {
@@ -105,6 +106,9 @@ struct BrewView: View {
     }
 
     @ViewBuilder private var scaleSection: some View {
+        // Only shown on Brew when you have a scale — connected, or paired and currently offline. With none paired the section is
+        // hidden (pair one from Settings → Bluetooth scale), so Brew isn't cluttered with a connect prompt you don't need.
+        if scale.isConnected || settings.scaleIdentifier != nil {
         ThemeSection(title: "Scale") {
             if scale.isConnected {
                 HStack(alignment: .firstTextBaseline) {
@@ -140,6 +144,66 @@ struct BrewView: View {
                 }
                 .buttonStyle(.plain)
             }
+        }
+        }
+    }
+}
+
+/// The pre-warm card on Brew. The phone can't wake the machine, so this surfaces the next scheduled warm-up reminder and, while the
+/// group is heating, a live "Preheating" badge — tappable through to the reminder schedule (which otherwise is buried in Settings).
+/// The schedule, next-trigger and preheating-badge logic all already existed; this is the home the feature was missing.
+struct PreheatCard: View {
+    @Environment(Notifications.self) private var notifications
+    @Environment(AppSettings.self) private var settings
+    @Environment(MachineConnection.self) private var machine
+
+    var body: some View {
+        // Re-evaluates every 30 s so the "Preheating" badge clears when the cycle ends and the next time stays current.
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            let now = context.date
+            let temp = machine.status?.sensors.t
+            let preheating = PreheatState.isPreheating(lastSent: settings.lastPreheatSent, temperature: temp, now: now)
+            NavigationLink { PreheatRemindersView() } label: {
+                PreheatCardBody(preheating: preheating, temp: temp, next: notifications.nextPreheat(after: now))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+/// The pre-warm card's visual, taking plain values so every state (preheating, scheduled, unscheduled) renders without the environment.
+struct PreheatCardBody: View {
+    let preheating: Bool
+    let temp: Double?
+    let next: Date?
+
+    var body: some View {
+        ThemeSection(title: "Warm-up") {
+            HStack(spacing: 3 * Theme.unit) {
+                Image(systemName: "flame.fill")
+                    .imageScale(.large)
+                    .foregroundStyle(preheating ? Theme.accent : Theme.textSecondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    if preheating {
+                        HStack(spacing: 2 * Theme.unit) {
+                            Text("Preheating").themeText(.value, color: Theme.textPrimary)
+                            ThemePill(text: "Warming", tone: .live, oneLine: true)
+                        }
+                        Text(temp.map { String(format: "Group %.0f° · ready at %.0f°", $0, PreheatState.readyTemperature) } ?? "Warming the group up")
+                            .themeText(.caption)
+                    } else if let next {
+                        Text("Next warm-up").themeText(.value, color: Theme.textPrimary)
+                        Text(next.formatted(.dateTime.weekday(.wide).hour().minute())).themeText(.caption)
+                    } else {
+                        Text("Schedule a warm-up").themeText(.value, color: Theme.textPrimary)
+                        Text("Get a reminder to pre-warm the machine before you brew").themeText(.caption)
+                    }
+                }
+                Spacer(minLength: 2 * Theme.unit)
+                Image(systemName: "chevron.right").themeText(.caption)
+            }
+            .contentShape(Rectangle())
         }
     }
 }

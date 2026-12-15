@@ -120,9 +120,16 @@ struct BrewDashboard: View {
         return VStack(spacing: 2 * Theme.unit) {
             ThemeMetricTile(label: "Weight", value: Self.format(status.sensors.w), unit: "g", large: true)
             HStack(alignment: .top, spacing: 2 * Theme.unit) {
-                ThemeMetricTile(label: "Dose", value: Self.format(facts.dose), unit: "g")
-                ThemeMetricTile(label: "Ratio", value: facts.ratio.map { String(format: "1:%.1f", $0) } ?? "–")
-                ThemeMetricTile(label: "Peak", value: Self.format(facts.peakBar), unit: "bar")
+                if status.extracting {
+                    // While the shot runs, the live machine numbers are what matters — pressure (to pull to), flow, and group temp.
+                    ThemeMetricTile(label: "Pressure", value: Self.format(status.sensors.p), unit: "bar")
+                    ThemeMetricTile(label: "Flow", value: Self.format(status.sensors.f), unit: "ml/s")
+                    ThemeMetricTile(label: "Temp", value: Self.format(status.sensors.t), unit: "°")
+                } else {
+                    ThemeMetricTile(label: "Dose", value: Self.format(facts.dose), unit: "g")
+                    ThemeMetricTile(label: "Ratio", value: facts.ratio.map { String(format: "1:%.1f", $0) } ?? "–")
+                    ThemeMetricTile(label: "Peak", value: Self.format(facts.peakBar), unit: "bar")
+                }
             }
             .fixedSize(horizontal: false, vertical: true)
         }

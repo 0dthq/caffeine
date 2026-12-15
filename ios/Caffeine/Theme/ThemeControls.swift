@@ -19,10 +19,34 @@ struct ThemeControlButtonStyle: ButtonStyle {
                 .foregroundStyle(destructive ? Theme.critical : Theme.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: 14 * Theme.unit)
                 .padding(.horizontal, Theme.unit)
-                .background(configuration.isPressed ? Theme.border : Theme.card, in: shape)
-                .overlay(shape.strokeBorder(destructive ? Theme.criticalBorder.opacity(0.5) : Theme.borderStrong, lineWidth: 1))
+                .background { ThemeRaisedSurface(shape: shape, pressed: configuration.isPressed, border: destructive ? Theme.criticalBorder.opacity(0.5) : Theme.border) }
                 .opacity(isEnabled ? 1 : 0.5)
                 .contentShape(shape)
+        }
+    }
+}
+
+/// A raised tile surface shared by the controls: the card's depth language — a soft drop shadow, the card fill, a top-down sheen and a
+/// 1 px top-edge highlight — that sinks (shadow off, a touch darker) while pressed, so a tap reads as a physical press.
+struct ThemeRaisedSurface: View {
+    let shape: RoundedRectangle
+    let pressed: Bool
+    var border: Color = Theme.border
+
+    var body: some View {
+        ZStack {
+            if !pressed {
+                shape.outerShadow(Theme.cardShadowFar, blur: 6, y: 5)
+                shape.outerShadow(Theme.cardShadowNear, blur: 1, y: 1)
+            }
+            shape.fill(pressed ? Theme.cardSecondary : Theme.card)
+            shape.fill(LinearGradient(colors: [Theme.cardSheen, .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.6)))
+            VStack(spacing: 0) {
+                Rectangle().fill(Theme.edge).frame(height: 1)
+                Spacer(minLength: 0)
+            }
+            .clipShape(shape)
+            shape.strokeBorder(border, lineWidth: 1)
         }
     }
 }
@@ -62,8 +86,14 @@ struct ThemePrimaryButtonStyle: ButtonStyle {
                     .minimumScaleFactor(0.8)
                     .foregroundStyle(isEnabled ? Theme.critical : Theme.textTertiary)
                     .frame(maxWidth: .infinity, minHeight: 11 * Theme.unit)
-                    .background(isEnabled ? Theme.criticalFill.opacity(configuration.isPressed ? 0.7 : 1) : Theme.border, in: shape)
-                    .overlay(shape.strokeBorder(isEnabled ? Theme.criticalBorder : Theme.border, lineWidth: 1))
+                    .background {
+                        ZStack {
+                            if isEnabled && !configuration.isPressed { shape.outerShadow(Theme.cardShadowNear, blur: 2, y: 2) }
+                            shape.fill(isEnabled ? Theme.criticalFill.opacity(configuration.isPressed ? 0.7 : 1) : Theme.border)
+                            shape.fill(LinearGradient(colors: [Theme.cardSheen, .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.6)))
+                            shape.strokeBorder(isEnabled ? Theme.criticalBorder : Theme.border, lineWidth: 1)
+                        }
+                    }
                     .contentShape(shape)
             } else {
                 configuration.label
@@ -72,7 +102,23 @@ struct ThemePrimaryButtonStyle: ButtonStyle {
                     .minimumScaleFactor(0.8)
                     .foregroundStyle(isEnabled ? Color.white : Theme.textTertiary)
                     .frame(maxWidth: .infinity, minHeight: 14 * Theme.unit)
-                    .background(isEnabled ? Theme.accentButton.opacity(configuration.isPressed ? 0.85 : 1) : Theme.border, in: shape)
+                    .background {
+                        ZStack {
+                            // A soft accent-tinted drop (CSS-like box-shadow) lifts the primary off the page; it drops away on press.
+                            if isEnabled && !configuration.isPressed { shape.outerShadow(Theme.accentButton.opacity(0.4), blur: 10, y: 6) }
+                            if isEnabled {
+                                // Solid accent base (so it reads as the accent button), a white top-sheen and a soft bottom shade give it a
+                                // rounded, pressable surface. Both gradients clear well before the vertical middle, so the body stays true accent.
+                                shape.fill(Theme.accentButton)
+                                shape.fill(LinearGradient(colors: [Color.white.opacity(0.22), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.42)))
+                                shape.fill(LinearGradient(colors: [.clear, Color.black.opacity(0.1)], startPoint: UnitPoint(x: 0.5, y: 0.62), endPoint: .bottom))
+                            } else {
+                                shape.fill(Theme.border)
+                            }
+                        }
+                        .brightness(configuration.isPressed ? -0.05 : 0)
+                    }
+                    .contentShape(shape)
             }
         }
     }
