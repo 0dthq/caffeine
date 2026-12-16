@@ -141,12 +141,21 @@ struct ShotChart: View {
     private var tempRange: ClosedRange<Double> { 70...110 }
 
     private func plot(_ series: ShotSeries, _ raw: Double) -> Double {
+        let v: Double
         switch series {
-        case .pressure, .flow, .yield: return raw
-        case .weight: return raw / weightMax * Self.top
-        case .temperature: return (raw - tempRange.lowerBound) / (tempRange.upperBound - tempRange.lowerBound) * Self.top
+        case .pressure, .flow, .yield: v = raw
+        case .weight: v = raw / weightMax * Self.top
+        case .temperature: v = (raw - tempRange.lowerBound) / (tempRange.upperBound - tempRange.lowerBound) * Self.top
         }
+        return Self.clampToAxis(v)
     }
+
+    /// Clamp a mapped value into the fixed 0...top axis, so an off-scale sensor reading can't draw a mark outside the plot.
+    /// The flow meter briefly reports a sharp NEGATIVE value at shot end (the pump stops and group pressure releases, so it
+    /// sees backflow), and Swift Charts does not clip a mark to the y-domain — so without this that point draws the flow
+    /// line shooting out below the plot. Clamped, the end reads as flow easing back to the baseline. The readout (which
+    /// never calls plot) still shows the true unclamped value.
+    static func clampToAxis(_ v: Double) -> Double { min(max(v, 0), top) }
 
     /// Whether the live endpoint's glow pulses. Reduce Motion keeps it static (the endpoint itself still shows).
     static func animatesLiveEdge(reduceMotion: Bool, live: Bool) -> Bool { live && !reduceMotion }
@@ -371,6 +380,9 @@ struct ShotChart: View {
         }
         .chartXAxisLabel { Text("seconds · bar · ml/s").lineLimit(2).minimumScaleFactor(0.6) }
         .chartLegend(.hidden)
+        // Belt-and-suspenders with the clamp in plot(): confine every mark to the plot rectangle, so a smooth curve that
+        // overshoots the domain between two points (catmullRom can dip below 0 near a steep drop) can never spill out either.
+        .chartPlotStyle { $0.clipped() }
         .chartYScale(domain: 0...Self.top)
         .chartYAxis {
             AxisMarks(position: .leading, values: [0, 3, 6, 9, 12]) { v in
