@@ -151,6 +151,16 @@ final class LayoutRenderTests: XCTestCase {
         XCTAssertFalse(ShotChart.animatesLiveEdge(reduceMotion: false, live: false))
     }
 
+    func testOffScaleFlowClampsIntoTheAxis() {
+        // The flow meter reports a sharp negative value at shot end (pump stops, group pressure releases → backflow);
+        // without clamping that off-scale point draws the flow line shooting out below the fixed 0...top plot.
+        XCTAssertEqual(ShotChart.clampToAxis(-34), 0, "negative backflow clamps to the baseline")
+        XCTAssertEqual(ShotChart.clampToAxis(0), 0)
+        XCTAssertEqual(ShotChart.clampToAxis(6.3), 6.3, "in-range values are untouched")
+        XCTAssertEqual(ShotChart.clampToAxis(ShotChart.top), ShotChart.top)
+        XCTAssertEqual(ShotChart.clampToAxis(ShotChart.top + 5), ShotChart.top, "above-scale clamps to the top")
+    }
+
     func testShotsTabIconIsTheShotCurve() {
         XCTAssertEqual(AppTab.shots.icon, "chart.xyaxis.line")
         XCTAssertNotNil(UIImage(systemName: AppTab.shots.icon))

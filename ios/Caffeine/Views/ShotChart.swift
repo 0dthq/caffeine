@@ -147,12 +147,15 @@ struct ShotChart: View {
         case .weight: v = raw / weightMax * Self.top
         case .temperature: v = (raw - tempRange.lowerBound) / (tempRange.upperBound - tempRange.lowerBound) * Self.top
         }
-        // Clamp into the fixed 0...top axis. A sensor can read off-scale — the flow meter briefly reports a sharp NEGATIVE
-        // value at shot end (the pump stops and group pressure releases, so it sees backflow) — and Swift Charts does not
-        // clip a mark to the y-domain, so that point would draw a line shooting out below the plot. Clamped, the end reads
-        // as flow easing back to the baseline. The readout still shows the true unclamped value.
-        return min(max(v, 0), Self.top)
+        return Self.clampToAxis(v)
     }
+
+    /// Clamp a mapped value into the fixed 0...top axis, so an off-scale sensor reading can't draw a mark outside the plot.
+    /// The flow meter briefly reports a sharp NEGATIVE value at shot end (the pump stops and group pressure releases, so it
+    /// sees backflow), and Swift Charts does not clip a mark to the y-domain — so without this that point draws the flow
+    /// line shooting out below the plot. Clamped, the end reads as flow easing back to the baseline. The readout (which
+    /// never calls plot) still shows the true unclamped value.
+    static func clampToAxis(_ v: Double) -> Double { min(max(v, 0), top) }
 
     /// Whether the live endpoint's glow pulses. Reduce Motion keeps it static (the endpoint itself still shows).
     static func animatesLiveEdge(reduceMotion: Bool, live: Bool) -> Bool { live && !reduceMotion }
