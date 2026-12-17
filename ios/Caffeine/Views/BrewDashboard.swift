@@ -10,6 +10,9 @@ struct BrewDashboard: View {
     let samples: [ShotSample]
     let busy: Bool
     let message: String?
+    var messageTone: ActionTone = .info
+    /// The group is warming after a Preheat: lights the Preheat control so the slow, invisible action reads as working.
+    var preheating = false
     var dose: Double = 0
     /// Peak pressure of the last finished shot, shown while the machine is idle (the machine's own weight reading is shown as sent).
     var lastPeak: Double? = nil
@@ -23,7 +26,12 @@ struct BrewDashboard: View {
 
     struct Control: Equatable {
         let title: String, action: String, icon: String, destructive: Bool
+        /// Lit in the accent colour because its effect is in progress (e.g. the group is warming after Preheat).
+        var active = false
     }
+
+    /// How the action line under the controls reads: a neutral note, a green-lit success, or a critical error.
+    enum ActionTone { case info, success, error }
 
     static func primary(for s: MachineStatus) -> Primary {
         s.extracting ? Primary(title: "Stop", action: "stop", icon: "stop.fill", destructive: true)
@@ -31,15 +39,17 @@ struct BrewDashboard: View {
     }
 
     /// The grid under the main button. Reset and Exit are destructive; the web gates on the machine's own `extracting` flag.
-    static func controls(for s: MachineStatus) -> [Control] {
+    /// `preheating` lights the Preheat control (and fills its flame) while the group is warming, so a tap that can't otherwise
+    /// be seen — the machine heats silently over minutes — shows right where the finger landed.
+    static func controls(for s: MachineStatus, preheating: Bool = false) -> [Control] {
         if s.extracting { return [Control(title: "Continue", action: "continue", icon: "forward.fill", destructive: false)] }
         return [
-            Control(title: "Tare", action: "tare", icon: "scalemass", destructive: false),
-            Control(title: "Preheat", action: "preheat", icon: "flame", destructive: false),
-            Control(title: "Purge", action: "purge", icon: "drop", destructive: false),
+            Control(title: "Tare", action: "tare", icon: "scalemass.fill", destructive: false),
+            Control(title: "Preheat", action: "preheat", icon: preheating ? "flame.fill" : "flame", destructive: false, active: preheating),
+            Control(title: "Purge", action: "purge", icon: "drop.fill", destructive: false),
             Control(title: "Raise", action: "home", icon: "arrow.up.to.line", destructive: false),
             Control(title: "Reset", action: "reset", icon: "arrow.counterclockwise", destructive: true),
-            Control(title: "Exit", action: "abort", icon: "xmark.circle", destructive: true),
+            Control(title: "Exit", action: "abort", icon: "xmark", destructive: true),
         ]
     }
 
@@ -71,12 +81,12 @@ struct BrewDashboard: View {
         BrewFacts(doseGrams: dose, weight: weight, peakBar: samples.compactMap(\.p).max() ?? lastPeak)
     }
 
-    /// A light tap for a start, a firmer one for a stop.
+    /// Every control tap gives a tap back, so an action that the machine answers silently (Preheat, Tare, Purge) still feels
+    /// like it registered: a firm knock for the heavy ones (Stop, Reset, Exit), a light tap for the rest.
     static func haptic(for action: String) {
         switch action {
-        case "start": UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        case "stop": UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
-        default: break
+        case "stop", "reset", "abort": UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+        default: UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
     }
 
@@ -149,13 +159,23 @@ struct BrewDashboard: View {
     private var controlsView: some View {
         VStack(spacing: 3 * Theme.unit) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2 * Theme.unit), count: 3), spacing: 2 * Theme.unit) {
-                ForEach(Self.controls(for: status), id: \.action) { c in
-                    Button { onAction(c.action) } label: { Label(c.title, systemImage: c.icon) }
-                        .buttonStyle(ThemeControlButtonStyle(destructive: c.destructive))
+                ForEach(Self.controls(for: status, preheating: preheating), id: \.action) { c in
+                    Button { Self.haptic(for: c.action); onAction(c.action) } label: { Label(c.title, systemImage: c.icon) }
+                        .buttonStyle(ThemeControlButtonStyle(destructive: c.destructive, active: c.active))
                         .disabled(busy)
                 }
             }
-            if let message { Text(message).themeText(.subline) }
+            if let message {
+                Group {
+                    switch messageTone {
+                    case .error: Label(message, systemImage: "exclamationmark.triangle.fill").themeText(.subline, color: Theme.critical)
+                    case .success: Label(message, systemImage: "flame.fill").themeText(.subline, color: Theme.accent)
+                    case .info: Text(message).themeText(.subline)
+                    }
+                }
+                .labelStyle(.titleAndIcon)
+                .transition(.opacity)
+            }
             Text("Shots are saved on this phone when they finish.").themeText(.subline)
         }
     }
