@@ -47,6 +47,18 @@ final class ShotRecordTests: XCTestCase {
         XCTAssertTrue(s.mayDiscoverMachine, "the old default may be replaced by a search")
     }
 
+    func testCaffeineServerURL() {
+        let s = AppSettings(defaults: UserDefaults(suiteName: "test-\(UUID())")!)
+        // Blank until set: preheat stays phone-only (no server client).
+        XCTAssertNil(s.caffeineServerURL)
+        XCTAssertNil(s.caffeineServerClient)
+        s.caffeineServerAddress = "caffeine.local:9443"
+        XCTAssertEqual(s.caffeineServerURL?.absoluteString, "http://caffeine.local:9443")
+        XCTAssertNotNil(s.caffeineServerClient)
+        s.caffeineServerAddress = "https://caffeine.rivolt.dev"
+        XCTAssertEqual(s.caffeineServerURL?.absoluteString, "https://caffeine.rivolt.dev", "a scheme is kept as given")
+    }
+
     func testUseDiscoveredMachine() {
         let s = AppSettings(defaults: UserDefaults(suiteName: "test-\(UUID())")!)
         s.use(DiscoveredMachine(host: "192.168.1.178", info: MachineInfo(name: "Meticulous", hostname: "m-000123", serial: "000123")))

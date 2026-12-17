@@ -95,9 +95,17 @@ struct SettingsView: View {
 
                 Section {
                     NavigationLink("Machine settings") { MachineSettingsView() }
-                    NavigationLink("Preheat reminders") { PreheatRemindersView() }
+                    NavigationLink(settings.caffeineServerURL == nil ? "Preheat reminders" : "Preheat schedule") { PreheatRemindersView() }
+                    TextField("Caffeine server address", text: Binding(
+                        get: { settings.caffeineServerAddress },
+                        set: { settings.caffeineServerAddress = $0 }))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
                 } header: {
                     Text("Meticulous controls")
+                } footer: {
+                    Text("Add your Caffeine server's address (on this Wi-Fi) to schedule preheat on the always-on server — it warms the machine at the times you set even when your phone is away or asleep. Leave it blank to get phone reminders instead. The server stays on your home network.")
                 }.listRowBackground(Theme.card.opacity(0.5))
 
                 Section("Scale") {
