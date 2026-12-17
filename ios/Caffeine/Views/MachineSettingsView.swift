@@ -87,13 +87,24 @@ struct MachineSettingsView: View {
     }
 }
 
-/// Preheat reminders: the phone can't start the machine by itself, so these are notifications with a "Preheat now" button.
+/// Preheat scheduling. With a Caffeine server set, the schedules live on the always-on box and it warms the machine on its
+/// own (ServerPreheatView). Without one, the phone can't start the machine in the background, so these are local reminders
+/// with a "Preheat now" button.
 struct PreheatRemindersView: View {
+    @Environment(AppSettings.self) private var settings
     @Environment(Notifications.self) private var notifications
     @State private var editing: PreheatSchedule?
     @State private var testSent: String?
 
     var body: some View {
+        if let client = settings.caffeineServerClient {
+            ServerPreheatView(client: client)
+        } else {
+            localReminders
+        }
+    }
+
+    private var localReminders: some View {
         List {
             Section {
                 ForEach(notifications.schedules) { s in
@@ -142,12 +153,16 @@ struct PreheatRemindersView: View {
 
 struct PreheatEditView: View {
     @State var schedule: PreheatSchedule
+    /// Ask for notification permission on save. True for local reminders (which need it); false for server schedules
+    /// (the server fires them — no phone notification is involved).
+    let requestNotifications: Bool
     let onSave: (PreheatSchedule) -> Void
     @Environment(Notifications.self) private var notifications
     @Environment(\.dismiss) private var dismiss
 
-    init(schedule: PreheatSchedule, onSave: @escaping (PreheatSchedule) -> Void) {
+    init(schedule: PreheatSchedule, requestNotifications: Bool = true, onSave: @escaping (PreheatSchedule) -> Void) {
         _schedule = State(initialValue: schedule)
+        self.requestNotifications = requestNotifications
         self.onSave = onSave
     }
 
@@ -182,7 +197,7 @@ struct PreheatEditView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         Task {
-                            _ = await notifications.requestAccess()
+                            if requestNotifications { _ = await notifications.requestAccess() }
                             onSave(schedule)
                             dismiss()
                         }

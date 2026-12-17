@@ -12,6 +12,10 @@ final class AppSettings {
     var machineSerial: String? { didSet { defaults.set(machineSerial, forKey: "machineSerial") } }
     /// The found machine's name, shown in Settings.
     var machineName: String? { didSet { defaults.set(machineName, forKey: "machineName") } }
+    /// The caffeine server on the home network — the always-on box that fires preheat on schedule. A different host from the
+    /// machine itself (the server talks to the machine). Empty until the owner enters it in Settings; blank means preheat stays
+    /// phone-only (local reminders). LAN-only by design, same as the machine.
+    var caffeineServerAddress: String { didSet { defaults.set(caffeineServerAddress, forKey: "caffeineServerAddress") } }
     /// The scale the app reconnects to, by its Bluetooth identifier.
     var scaleIdentifier: String? { didSet { defaults.set(scaleIdentifier, forKey: "scaleIdentifier") } }
     /// Dose put on a new scale shot when no other is known.
@@ -39,6 +43,7 @@ final class AppSettings {
         machineAddress = defaults.string(forKey: "machineAddress") ?? ""
         machineSerial = defaults.string(forKey: "machineSerial")
         machineName = defaults.string(forKey: "machineName")
+        caffeineServerAddress = defaults.string(forKey: "caffeineServerAddress") ?? ""
         scaleIdentifier = defaults.string(forKey: "scaleIdentifier")
         let dose = defaults.double(forKey: "defaultDose")
         defaultDose = dose > 0 ? dose : 18
@@ -83,6 +88,16 @@ final class AppSettings {
 
     /// The machine's HTTP API, when an address is set.
     var machineClient: MachineClient? { machineURL.map { MachineClient(baseURL: $0) } }
+
+    /// The caffeine server's base address, parsed the same way as the machine's.
+    var caffeineServerURL: URL? {
+        let raw = caffeineServerAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return nil }
+        return URL(string: raw.contains("://") ? raw : "http://\(raw)")
+    }
+
+    /// The caffeine server's preheat API, when its address is set. Nil means preheat stays phone-only.
+    var caffeineServerClient: CaffeineServerClient? { caffeineServerURL.map { CaffeineServerClient(baseURL: $0) } }
 
     /// The coach service's address, from the build (COACH_URL). Empty in builds made without one.
     static var coachURL: URL? {
