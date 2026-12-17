@@ -105,14 +105,10 @@ struct BrewView: View {
         }
     }
 
-    /// A short, positive line for an action that otherwise leaves the screen unchanged.
+    /// A short, positive line for an action whose effect the screen can't show. Only preheat qualifies: the group heats
+    /// silently over minutes. Tare and Purge are instant and already acked by the haptic, so they get no flame-lit line.
     private static func confirmation(for action: String) -> String? {
-        switch action {
-        case "preheat": return "Preheating — the group warms up over the next few minutes."
-        case "tare": return "Scale zeroed."
-        case "purge": return "Purged."
-        default: return nil
-        }
+        action == "preheat" ? "Preheating — the group warms up over the next few minutes." : nil
     }
 
     /// Clears a confirmation after a beat, but only if it's still the one we set (a newer action wins).
