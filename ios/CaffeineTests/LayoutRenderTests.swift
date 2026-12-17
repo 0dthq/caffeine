@@ -201,9 +201,12 @@ final class LayoutRenderTests: XCTestCase {
 
     func testControlLabelsFitOneLineWithoutShrinking() {
         let font = Theme.sans(ThemeTokens.typeValue, .medium)
+        // The control label is a small icon beside the title (ThemeControlLabelStyle), so the title shares the cell with the
+        // icon + its gap. Leave room for both, then check the title still fits without shrinking.
+        let iconAllowance: CGFloat = 6 * Theme.unit
         for w in widths {
             // Page padding 16 each side, two 8 pt gaps, three columns, 4 pt padding inside a button.
-            let cell = (w - 2 * 4 * Theme.unit - 2 * 2 * Theme.unit) / 3 - 2 * Theme.unit
+            let cell = (w - 2 * 4 * Theme.unit - 2 * 2 * Theme.unit) / 3 - 2 * Theme.unit - iconAllowance
             for c in BrewDashboard.controls(for: status(extracting: false, weight: 0)) + BrewDashboard.controls(for: status(extracting: true, weight: 0)) {
                 XCTAssertLessThanOrEqual(naturalWidth(c.title, font), cell, "\(c.title) at \(w)")
             }

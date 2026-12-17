@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A machine control: an icon over a one-line label on the card colour. A label never breaks inside a word: it shrinks a
-/// little first. `destructive` (Exit, Reset, Stop) uses the critical colour and its border so it reads as different.
+/// A machine control: a small icon beside a one-line label on the card colour. A label never breaks inside a word: it
+/// shrinks a little first. `destructive` (Exit, Reset, Stop) uses the critical colour and its border so it reads as different.
 struct ThemeControlButtonStyle: ButtonStyle {
     var destructive = false
     /// The control's effect is in progress: tint it accent and give it an accent edge (e.g. Preheat while the group warms).
@@ -21,9 +21,9 @@ struct ThemeControlButtonStyle: ButtonStyle {
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: Theme.radiusInner, style: .continuous)
             configuration.label
-                .labelStyle(ThemeStackedLabelStyle())
+                .labelStyle(ThemeControlLabelStyle())
                 .foregroundStyle(tint)
-                .frame(maxWidth: .infinity, minHeight: 14 * Theme.unit)
+                .frame(maxWidth: .infinity, minHeight: 12 * Theme.unit)
                 .padding(.horizontal, Theme.unit)
                 .background { ThemeRaisedSurface(shape: shape, pressed: configuration.isPressed, border: edge) }
                 .opacity(isEnabled ? 1 : 0.5)
@@ -57,17 +57,19 @@ struct ThemeRaisedSurface: View {
     }
 }
 
-/// Icon above the title, the title on one line.
-struct ThemeStackedLabelStyle: LabelStyle {
+/// A small icon just left of the title, both on one line. The icon is sized to the text so it sits with it rather than
+/// dominating; the title shrinks a little before it would ever wrap.
+struct ThemeControlLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
-        VStack(spacing: Theme.unit) {
-            configuration.icon.font(Theme.sans(ThemeTokens.typeHeadline, .regular, relativeTo: .headline))
+        HStack(spacing: 1.5 * Theme.unit) {
+            configuration.icon
+                .font(Theme.sans(ThemeTokens.typeValue, .regular, relativeTo: .body))
+                .imageScale(.small)
             configuration.title
                 .font(Theme.sans(ThemeTokens.typeValue, .medium, relativeTo: .body))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .allowsTightening(true)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
