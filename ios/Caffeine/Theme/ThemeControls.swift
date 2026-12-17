@@ -4,22 +4,28 @@ import SwiftUI
 /// little first. `destructive` (Exit, Reset, Stop) uses the critical colour and its border so it reads as different.
 struct ThemeControlButtonStyle: ButtonStyle {
     var destructive = false
+    /// The control's effect is in progress: tint it accent and give it an accent edge (e.g. Preheat while the group warms).
+    var active = false
 
-    func makeBody(configuration: Configuration) -> some View { Inner(configuration: configuration, destructive: destructive) }
+    func makeBody(configuration: Configuration) -> some View { Inner(configuration: configuration, destructive: destructive, active: active) }
 
     private struct Inner: View {
         let configuration: ButtonStyleConfiguration
         let destructive: Bool
+        let active: Bool
         @Environment(\.isEnabled) private var isEnabled
+
+        private var tint: Color { destructive ? Theme.critical : active ? Theme.accent : Theme.textPrimary }
+        private var edge: Color { destructive ? Theme.criticalBorder.opacity(0.5) : active ? Theme.accent.opacity(0.6) : Theme.border }
 
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: Theme.radiusInner, style: .continuous)
             configuration.label
                 .labelStyle(ThemeStackedLabelStyle())
-                .foregroundStyle(destructive ? Theme.critical : Theme.textPrimary)
+                .foregroundStyle(tint)
                 .frame(maxWidth: .infinity, minHeight: 14 * Theme.unit)
                 .padding(.horizontal, Theme.unit)
-                .background { ThemeRaisedSurface(shape: shape, pressed: configuration.isPressed, border: destructive ? Theme.criticalBorder.opacity(0.5) : Theme.border) }
+                .background { ThemeRaisedSurface(shape: shape, pressed: configuration.isPressed, border: edge) }
                 .opacity(isEnabled ? 1 : 0.5)
                 .contentShape(shape)
         }

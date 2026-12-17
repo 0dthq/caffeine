@@ -166,6 +166,26 @@ final class LayoutRenderTests: XCTestCase {
         XCTAssertNotNil(UIImage(systemName: AppTab.shots.icon))
     }
 
+    func testEveryControlIconIsARealSymbol() {
+        let all = BrewDashboard.controls(for: status(extracting: false, weight: 0))
+            + BrewDashboard.controls(for: status(extracting: false, weight: 0), preheating: true)
+            + BrewDashboard.controls(for: status(extracting: true, weight: 1))
+            + [BrewDashboard.primary(for: status(extracting: false, weight: 0)),
+               BrewDashboard.primary(for: status(extracting: true, weight: 1))].map { BrewDashboard.Control(title: $0.title, action: $0.action, icon: $0.icon, destructive: $0.destructive) }
+        for c in all {
+            XCTAssertNotNil(UIImage(systemName: c.icon), "\(c.title) icon \(c.icon) is not a real SF Symbol")
+        }
+    }
+
+    func testPreheatControlLightsWhileWarming() {
+        let cold = BrewDashboard.controls(for: status(extracting: false, weight: 0)).first { $0.action == "preheat" }
+        XCTAssertEqual(cold?.active, false)
+        XCTAssertEqual(cold?.icon, "flame")
+        let warming = BrewDashboard.controls(for: status(extracting: false, weight: 0), preheating: true).first { $0.action == "preheat" }
+        XCTAssertEqual(warming?.active, true)
+        XCTAssertEqual(warming?.icon, "flame.fill", "the flame fills while the group is warming")
+    }
+
     func testControlRowsRenderAtBothWidths() {
         for w in widths {
             render("controls-idle", width: w) {

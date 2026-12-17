@@ -12,6 +12,7 @@ struct BrewView: View {
     @Query(sort: \ShotRecord.startedAt, order: .reverse) private var savedShots: [ShotRecord]
     @Binding var justFinished: ShotRecord?
     @State private var actionMessage: String?
+    @State private var actionTone: BrewDashboard.ActionTone = .info
     @State private var busyAction: String?
     @State private var profiles: [ProfileSummary] = []
 
@@ -59,8 +60,10 @@ struct BrewView: View {
             // The machine card shows at once. Until the first live status arrives it is an idle card with nothing read yet,
             // and its buttons wait (busy) so nothing is sent on a guess.
             let shown = Self.card(live: machine.status, actionBusy: busyAction != nil)
+            let preheating = PreheatState.isPreheating(lastSent: settings.lastPreheatSent, temperature: machine.status?.sensors.t)
             BrewDashboard(status: shown.status, profiles: profiles, samples: machine.liveSamples,
-                          busy: shown.busy, message: actionMessage, dose: settings.defaultDose,
+                          busy: shown.busy, message: actionMessage, messageTone: actionTone, preheating: preheating,
+                          dose: settings.defaultDose,
                           lastPeak: (justFinished ?? savedShots.first)?.metrics.peakPressure,
                           onAction: { action in Task { await run(action) } }, onLoad: { id in Task { await load(id) } })
         case .connecting:
@@ -87,9 +90,36 @@ struct BrewView: View {
         defer { busyAction = nil }
         do {
             try await settings.send(action)
-            actionMessage = nil
+            // Confirm the actions whose effect the machine answers silently; Start/Stop speak for themselves on screen.
+            if let note = Self.confirmation(for: action) {
+                withAnimation { actionMessage = note; actionTone = .success }
+                clearMessage(after: 8, matching: note)
+            } else {
+                actionMessage = nil
+            }
         } catch {
-            actionMessage = "The machine didn't take \"\(action)\": \(error.localizedDescription)"
+            withAnimation {
+                actionMessage = "Couldn't reach your machine — the \(action) didn't go through."
+                actionTone = .error
+            }
+        }
+    }
+
+    /// A short, positive line for an action that otherwise leaves the screen unchanged.
+    private static func confirmation(for action: String) -> String? {
+        switch action {
+        case "preheat": return "Preheating — the group warms up over the next few minutes."
+        case "tare": return "Scale zeroed."
+        case "purge": return "Purged."
+        default: return nil
+        }
+    }
+
+    /// Clears a confirmation after a beat, but only if it's still the one we set (a newer action wins).
+    private func clearMessage(after seconds: Double, matching note: String) {
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            if actionMessage == note { withAnimation { actionMessage = nil } }
         }
     }
 
@@ -101,7 +131,7 @@ struct BrewView: View {
             try await client.load(id: id)
             actionMessage = nil
         } catch {
-            actionMessage = "Couldn't load that profile: \(error.localizedDescription)"
+            withAnimation { actionMessage = "Couldn't load that profile: \(error.localizedDescription)"; actionTone = .error }
         }
     }
 
