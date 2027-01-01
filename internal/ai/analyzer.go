@@ -25,6 +25,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/apohor/caffeine/internal/cupweight"
 )
 
 // Provider is the minimal contract the Analyzer needs from an LLM backend.
@@ -311,6 +313,7 @@ func computeMetrics(ss []sample) Metrics {
 	var nP, nF int
 	firstDrip := -1.0
 	preEnd := -1.0
+	var cup cupweight.Tracker
 	start := ss[0].ProfileTime
 	end := ss[len(ss)-1].ProfileTime
 	m.Duration = roundTo((end-start)/1000.0, 2)
@@ -340,7 +343,7 @@ func computeMetrics(ss []sample) Metrics {
 		if preEnd < 0 && p >= 6.0 {
 			preEnd = s.ProfileTime / 1000.0
 		}
-		m.FinalWeight = w
+		cup.Add(w, s.Status)
 	}
 	if nP > 0 {
 		m.AvgPressure = roundTo(sumP/float64(nP), 2)
@@ -350,7 +353,7 @@ func computeMetrics(ss []sample) Metrics {
 	}
 	m.PeakPressure = roundTo(m.PeakPressure, 2)
 	m.PeakFlow = roundTo(m.PeakFlow, 2)
-	m.FinalWeight = roundTo(m.FinalWeight, 2)
+	m.FinalWeight = roundTo(cup.Final(), 2)
 	if firstDrip > 0 {
 		m.FirstDripAt = roundTo(firstDrip, 2)
 	}

@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/apohor/caffeine/internal/cupweight"
 	_ "modernc.org/sqlite"
 )
 
@@ -463,11 +464,13 @@ func extractShotMetrics(samplesJSON string, points int) ShotMetrics {
 			Pressure *float64 `json:"pressure"`
 			Weight   *float64 `json:"weight"`
 		} `json:"shot"`
+		Status string `json:"status"`
 	}
 	if err := json.Unmarshal([]byte(samplesJSON), &raw); err != nil {
 		return ShotMetrics{}
 	}
 	var out ShotMetrics
+	var cup cupweight.Tracker
 	ps := make([]float64, 0, len(raw))
 	for _, s := range raw {
 		if s.Shot.Pressure != nil {
@@ -477,11 +480,11 @@ func extractShotMetrics(samplesJSON string, points int) ShotMetrics {
 				out.PeakPressure = p
 			}
 		}
-		// Final weight = last non-nil reading in chronological order.
 		if s.Shot.Weight != nil {
-			out.FinalWeight = *s.Shot.Weight
+			cup.Add(*s.Shot.Weight, s.Status)
 		}
 	}
+	out.FinalWeight = cup.Final()
 	if len(ps) == 0 {
 		return out
 	}
