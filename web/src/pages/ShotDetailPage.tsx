@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import type { AlignedData } from "uplot";
 import { backend, MachineError, type Shot, type ShotSample } from "../lib/api";
+import { finalCupWeight } from "../lib/cupWeight";
 import { Card, ErrorBox, PageHeader, Spinner } from "../components/ui";
 import ShotChart from "../components/ShotChart";
 import ShotAnalysisPanel from "../components/ShotAnalysisPanel";
@@ -178,7 +179,6 @@ function buildChart(samples: ShotSample[], ghostSamples?: ShotSample[]): {
 
   let peakP = 0;
   let peakF = 0;
-  let finalW = 0;
 
   // Time units vary by source:
   //   - live-stream recorder persists `time` in ms and `profile_time` in ms
@@ -210,7 +210,6 @@ function buildChart(samples: ShotSample[], ghostSamples?: ShotSample[]): {
     weight[i] = w;
     if (!Number.isNaN(p) && p > peakP) peakP = p;
     if (!Number.isNaN(f) && f > peakF) peakF = f;
-    if (!Number.isNaN(w)) finalW = w;
   }
 
   // uPlot expects primitive arrays of numbers (NaN permitted for gaps).
@@ -246,7 +245,7 @@ function buildChart(samples: ShotSample[], ghostSamples?: ShotSample[]): {
       f: { auto: true },
       w: { auto: true },
     },
-    peak: { pressure: peakP, flow: peakF, weight: finalW },
+    peak: { pressure: peakP, flow: peakF, weight: finalCupWeight(samples) },
     durationS: n > 0 ? x[n - 1] - x[0] : 0,
   };
 }
